@@ -11,6 +11,7 @@ def routes(context):
         return Response({'ok': True}, shutdown=True)
 
     result = [Route('GET', '/', lambda b, p: static.read('index.html')),
+              Route('GET', r'(/(?:frontend|features)/[a-zA-Z0-9_./-]+)', lambda b, p: static.read_frontend(p[0], context.registry)),
               Route('GET', '/api/status', lambda b, p: context.runtime.status()),
               Route('GET', '/api/features', lambda b, p: context.feature_status()),
               Route('POST', '/api/start', lambda b, p: context.runtime.start()),

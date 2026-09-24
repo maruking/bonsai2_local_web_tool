@@ -5,14 +5,14 @@
   "name": "Image → Video Prompt",
   "section": "image_video",
   "order": 50,
-  "page_route": "/video",
+  "page_route": "/video-prompt",
   "frontend": {
-    "entry": "webui/static/video-prompt.js",
+    "entry": "features/video_prompt/frontend/entry.js",
     "style": [
-      "webui/static/video-prompt.css"
+      "features/video_prompt/frontend/style.css"
     ],
-    "template": "webui/static/index.html",
-    "mode": "legacy-classic"
+    "template": "features/video_prompt/frontend/view.html",
+    "mode": "esm"
   },
   "api_prefix": "/api/video-prompt",
   "backend_entry": "features/video_prompt/backend.py",

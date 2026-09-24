@@ -1,0 +1,1 @@
+*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer}button:disabled{opacity:.5;cursor:wait}a{color:inherit}input,select,textarea{max-width:100%}textarea{resize:vertical}dialog::backdrop{background:#0d1d18b0}

@@ -7,12 +7,12 @@
   "order": 10,
   "page_route": "/studio",
   "frontend": {
-    "entry": "webui/static/studio.js",
+    "entry": "features/workbench/frontend/entry.js",
+    "template": "features/workbench/frontend/view.html",
     "style": [
-      "webui/static/studio.css"
+      "features/workbench/frontend/style.css"
     ],
-    "template": "webui/static/index.html",
-    "mode": "legacy-classic"
+    "mode": "esm"
   },
   "api_prefix": "/api/workbench",
   "backend_entry": "features/workbench/backend.py",
@@ -28,6 +28,18 @@
     },
     "upload": {
       "vram": "none"
+    },
+    "prompt": {
+      "vram": "conditional",
+      "runtime": "bonsai"
+    },
+    "compare": {
+      "vram": "required",
+      "runtime": "bonsai"
+    },
+    "convert": {
+      "vram": "required",
+      "runtime": "bonsai"
     }
   },
   "provides": [

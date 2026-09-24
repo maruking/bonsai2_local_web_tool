@@ -1,0 +1,23 @@
+<section id="studio">
+        <div class="studio-heading"><div><span class="eyebrow">IMAGE → TAGS → PROMPT</span><h2>Prompt Studio</h2><p>WD14はCPUで実行。Vision・自然文生成時だけBonsaiをロードします。</p></div><select id="job-list" aria-label="保存済みファイル"><option value="">保存済みファイル</option></select></div>
+        <div id="studio-notice" role="status">モデルを確認中…</div>
+        <div class="studio-grid">
+          <section class="studio-card"><h3>01 / Input</h3><label id="drop-zone" for="upload-file">画像・テキストをドロップ、またはクリックして選択<input id="upload-file" type="file" accept=".png,.jpg,.jpeg,.webp,.txt,.md,.json,.csv,.py,.gd,.js,.ts,.ps1,.bat,.yaml,.yml,.toml,.log"></label><p class="hint">画像8 MiB / 20MP · テキスト512 KiB · PDFは未対応</p><img id="image-preview" alt="アップロード画像" hidden><p id="file-details">ファイル未選択</p><label class="checkline"><input id="auto-tag" type="checkbox" checked>画像選択後にWD14を実行</label><label for="analysis-question">解析の指示</label><textarea id="analysis-question" rows="3" maxlength="2000" placeholder="画像の特徴を説明 / コードの問題点を確認"></textarea><div class="button-row"><button id="analyze-file">Analyze / Vision</button><button id="run-tags">WD14 Tags</button></div></section>
+          <section class="studio-card"><h3>02 / Tag Editor</h3><div class="thresholds"><label>General<input id="general-threshold" type="number" min="0" max="1" step="0.05" value="0.35"></label><label>Character<input id="character-threshold" type="number" min="0" max="1" step="0.05" value="0.85"></label></div><div class="button-row"><button id="copy-all">Copy All</button><button id="copy-selected">Copy Selected</button><button id="clear-tags">Clear</button></div><p id="rating" class="hint">Rating・confidenceを別表示します</p><div id="tag-list" class="tag-list">WD14の結果がここに表示されます。</div><p id="tag-metrics" class="hint"></p></section>
+          <section class="studio-card output-card"><h3>03 / Prompt & Analysis</h3><div class="button-row"><select id="prompt-target" aria-label="生成先"></select><button id="make-prompt">Image → Prompt</button><button id="compare-prompts">4形式を比較</button></div><label class="checkline"><input id="pony-extras" type="checkbox">Pony score prefixを追加（任意）</label><p class="hint">SDXL / Pony: 選択タグを整形 · FLUX / Krea2 / Generic: Visionで観察後に自然文へ</p><textarea id="studio-output" rows="12" maxlength="40000" aria-label="Final Prompt" placeholder="解析・Promptの結果を編集できます。"></textarea><div class="button-row"><button id="save-studio" class="primary">Save to Prompt Library</button><button id="open-saved" hidden>Open in Prompt Library</button><button id="copy-output">Copy Output</button><span id="exports"></span></div><details><summary>画像なしでPromptを変換</summary><textarea id="text-source" rows="4" maxlength="12000" placeholder="日本語の指示や既存Promptを入力"></textarea><button id="convert-text">選択形式へ変換</button></details></section>
+        </div>
+      </section>
+<dialog id="studio-save-dialog"><form id="studio-save-form">
+<h2>Save to Prompt Library</h2><p>このPCに保存 · GPU不要</p>
+<label>Title<input id="save-title" maxlength="200"></label>
+<div class="utility-row"><label>Type<select id="save-type"><option>Image</option><option>Video</option></select></label><label>Model Type<input id="save-model-type" maxlength="200"></label></div>
+<label>Model<input id="save-model" maxlength="200" placeholder="不明の場合は空欄"></label>
+<label>Text Encoders<input id="save-encoders" placeholder="カンマ区切り・不明の場合は空欄"></label>
+<label>Tags<input id="save-tags" placeholder="カンマ区切り"></label>
+<label>Prompt<textarea id="save-prompt" rows="6" maxlength="40000"></textarea></label>
+<label>Negative Prompt<textarea id="save-negative" rows="2" maxlength="20000"></textarea></label>
+<img id="save-reference" alt="Reference image">
+<label>Notes<textarea id="save-memo" rows="2" maxlength="10000"></textarea></label>
+<p id="save-message" role="status"></p><label id="duplicate-option" hidden><input id="allow-duplicate" type="checkbox">Possible duplicate — 同じ内容をもう一度保存する</label>
+<div class="button-row"><button id="cancel-save" type="button">Cancel</button><button id="confirm-save" type="submit" class="primary">Save</button></div>
+</form></dialog>

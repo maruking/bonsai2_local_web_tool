@@ -7,12 +7,12 @@
   "order": 0,
   "page_route": "/chat",
   "frontend": {
-    "entry": "webui/static/app.js",
+    "entry": "features/chat/frontend/entry.js",
+    "template": "features/chat/frontend/view.html",
     "style": [
-      "webui/static/app.css"
+      "features/chat/frontend/style.css"
     ],
-    "template": "webui/static/index.html",
-    "mode": "legacy-classic"
+    "mode": "esm"
   },
   "api_prefix": "/api/chats",
   "backend_entry": "features/chat/backend.py",

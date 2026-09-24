@@ -1,10 +1,10 @@
 # MARU LOCAL AI WORKBENCH — Architecture Re-Planning
 
 作成日: 2026-09-24
-状態: **設計方針承認済み。Stage 0〜2実装・検証済み。Stage 3以降は未着手、追加承認待ち。**
+状態: **設計方針承認済み。Stage 0〜3実装・検証済み。Stage 4以降は未着手、追加承認待ち。**
 調査対象: `C:\Users\maruk\Models\Bonsai-demo\projects\bonsai2-poc`
 
-原設計調査時は本書だけを作成した。その後の明示的承認によりStage 0〜2を実装した。以下のCurrent Architecture/行番号/調査結果は**移行前Baseline**として保持する。現在の実装はARCHITECTURE.mdとARCHITECTURE_MIGRATION_STAGE_0_2.mdを正とする。Stage 3以降の内容は引き続き将来案。
+原設計調査時は本書だけを作成した。その後の明示的承認によりStage 0〜3を実装した。以下のCurrent Architecture/行番号/調査結果は**移行前Baseline**として保持する。現在の実装はARCHITECTURE.md、ARCHITECTURE_MIGRATION_STAGE_0_2.md、ARCHITECTURE_MIGRATION_STAGE_3.mdを正とする。Stage 4以降の内容は引き続き将来案。
 
 **推奨方針:** ローカル単体運用のまま、Feature Moduleを単位とするモジュール型モノリスへ段階移行する。フロントエンドはvanilla JavaScript＋ブラウザ標準ES Modules。バックエンドはPythonの機能別Router・Service・Repositoryと明示的な依存注入。RegistryでNavigation、画面、API、利用可能な機能を登録し、共通Runtimeと永続Job管理を整える。React、FastAPI、Redis、Dockerの導入は前提にしない。
 
@@ -705,3 +705,13 @@ Stage 4のmigration基盤はStage 5の永続Job tableの前提。Chat DB統合�
 - **ここで停止。Stage 3開始には★maruの追加承認が必要。**
 
 試験範囲と制限、backup/rollbackはARCHITECTURE_MIGRATION_STAGE_0_2.md参照。
+
+## Stage 3 実装結果 — 2026-09-24
+
+★maruのStage 3指示に基づき、native ES Modules / Frontend Shell / Registry Navigation / hash router / lifecycle / memory Draftを実装。Videoを専用pilotページで先に検証し、Character → Library → Image Tools/Downloader → Studio/WD14 → Chatの順で展開した。pilotページは正式index切替後に除去。
+
+全7 Featureにfrontend/entry.js・view.html・style.cssを配置。新規Featureはmanifest＋frontend（backend契約上は空routesのentryも必要）で登録でき、中央HTML/Navigation/HTTP routingにFeature固有追加は不要。UIライブラリ、npm、bundler、TypeScriptは導入していない。
+
+実ブラウザ20往復、仮Feature追加、意図的import失敗、Video disabled、直接URL・Back/Forward・Refresh、CPU画像処理・WD14、Chat Auto Load、Auto Unloadを検証した。Frontend契約と静的配信の自動テストを追加。詳細な数値・残課題はStage 3 reportを参照。
+
+Stage 4のBackend Feature service/repository分割は未着手。Stage 3のレビューを受けた後、別途承認により開始する。Frontendの機能別controller内に残る密な旧コードとCSSの未使用rule整理は将来の小規模保守対象であり、中央依存の再導入は認めない。

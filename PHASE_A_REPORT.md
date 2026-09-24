@@ -1,5 +1,14 @@
 # Phase A report — 2026-09-23
 
+## Architecture Migration Stage 3 — 2026-09-24
+
+Frontend Shell / Registry Navigation / native ES Modulesへの移行を実施。全7 Featureに独立template・entry・scoped CSSを配置し、中央の固定panelとclassic scriptsを除去。Phase A/ A-2の機能ロジックとBackend APIは維持。Draft、hash history、mount/unmount、単一status pollingを共通契約化した。React/Vue/TypeScript/npm等の導入なし。
+
+新規テスト: Node標準runner 6件、Python frontend architecture 4件。既存Registry 11件、Video 6件、Character、Utilities、v1.3 regressionが通過。実ブラウザで20往復のリソース安定、中央変更なしの仮Feature、disabledと障害隔離を確認。CPU Resize/WD14はBonsai OFF、ChatはAuto LoadしてSTAGE3 OKを返答。1分の試験設定でAuto Unload・6,539 MiB解放を確認後、15分に復元した。
+
+詳細: [ARCHITECTURE_MIGRATION_STAGE_3.md](ARCHITECTURE_MIGRATION_STAGE_3.md)。Stage 4以降には進めていない。以下はPhase A/A-2当時の実装・検証履歴。
+
+
 ## Phase A-2 — 2026-09-24
 
 Implemented independent Image → Video Prompt under 02 IMAGE / VIDEO. Image observations, Motion Plan and model-specific rendering are separate. PNG/JPEG/WEBP Upload/Preview and Character Reference inputs use existing workbench jobs; shared upload transport and `prompt_assets.save_with_job` are reused by Image Studio and the new module. Target templates are editable JSON files for Generic I2V, LTX, Seedance, MiniMax H3 and Wan. Motion, camera/intensity, lighting/no-change, duration, preservation, constraints, optional Suggested effects and timeline segments are editable. Comparison and manual fallback run on CPU. Final edited text, source assets, Character/Reference IDs, full plan and extensible video metadata use the existing versioned Prompt Library.

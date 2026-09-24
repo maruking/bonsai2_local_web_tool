@@ -7,12 +7,12 @@
   "order": 30,
   "page_route": "/library",
   "frontend": {
-    "entry": "webui/static/utilities.js",
+    "entry": "features/prompt_library/frontend/entry.js",
     "style": [
-      "webui/static/utilities.css"
+      "features/prompt_library/frontend/style.css"
     ],
-    "template": "webui/static/index.html",
-    "mode": "legacy-classic"
+    "template": "features/prompt_library/frontend/view.html",
+    "mode": "esm"
   },
   "api_prefix": "/api/library",
   "backend_entry": "features/prompt_library/backend.py",

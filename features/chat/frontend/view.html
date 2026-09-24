@@ -1,0 +1,12 @@
+<section class="chat-layout"><aside class="chat-history"><h2>Chat</h2><button id="new-chat" class="new-chat">＋ 新しい会話</button><h3>会話履歴</h3><nav id="chat-list" aria-label="会話履歴"></nav></aside><section id="chat-workarea" class="workarea">
+        <div class="controls">
+          <div class="control-wide"><label for="preset">用途別プリセット</label><select id="preset"></select><p id="preset-description"></p></div>
+          <div class="control"><label for="temperature">Temperature</label><input id="temperature" type="number" min="0" max="2" step="0.1"></div>
+          <div class="control"><label for="top-p">Top P</label><input id="top-p" type="number" min="0.01" max="1" step="0.05"></div>
+          <div class="control"><label for="max-tokens">Max tokens</label><input id="max-tokens" type="number" min="1" max="1024" step="1"></div>
+        </div>
+        <div id="notice" class="notice" role="status">Bonsaiは必要なときに自動でロードされ、15分間の未使用でVRAMを解放します。</div>
+        <div id="messages" class="messages" aria-live="polite"><div class="welcome"><div class="welcome-mark">盆</div><h2>ここから始めましょう</h2><p>質問、コードの相談、画像生成のプロンプト作成をひとつの場所で。</p><div class="chips"><button class="chip" data-prompt="Bonsai 2とは何ですか？">Bonsai 2とは？</button><button class="chip" data-prompt="Pythonでリストの平均値を安全に求める関数を書いてください。">Pythonコード生成</button><button class="chip" data-prompt="金髪の成人王女が夜の城から逃げているシーン。Krea向け">Kreaプロンプト</button></div></div></div>
+        <form id="composer" class="composer"><textarea id="prompt" rows="3" placeholder="Bonsaiにメッセージを送信…" maxlength="12000" aria-label="メッセージ"></textarea><div class="composer-bottom"><span id="composer-hint">Enterで送信 · Shift+Enterで改行</span><button id="send" type="submit">送信 ↗</button></div></form>
+        <p class="footnote">BonsaiがOFFの場合、送信時に約3秒でロードします。応答はこのPC内のSQLiteに保存されます。</p>
+      </section></section>

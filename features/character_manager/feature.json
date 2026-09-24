@@ -7,12 +7,12 @@
   "order": 40,
   "page_route": "/character",
   "frontend": {
-    "entry": "webui/static/characters.js",
+    "entry": "features/character_manager/frontend/entry.js",
     "style": [
-      "webui/static/characters.css"
+      "features/character_manager/frontend/style.css"
     ],
-    "template": "webui/static/index.html",
-    "mode": "legacy-classic"
+    "template": "features/character_manager/frontend/view.html",
+    "mode": "esm"
   },
   "api_prefix": "/api/characters",
   "backend_entry": "features/character_manager/backend.py",

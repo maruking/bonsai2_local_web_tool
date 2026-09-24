@@ -7,12 +7,12 @@
   "order": 20,
   "page_route": "/images",
   "frontend": {
-    "entry": "webui/static/utilities.js",
+    "entry": "features/image_tools/frontend/entry.js",
+    "template": "features/image_tools/frontend/view.html",
     "style": [
-      "webui/static/utilities.css"
+      "features/image_tools/frontend/style.css"
     ],
-    "template": "webui/static/index.html",
-    "mode": "legacy-classic"
+    "mode": "esm"
   },
   "api_prefix": "/api/images",
   "backend_entry": "features/image_tools/backend.py",

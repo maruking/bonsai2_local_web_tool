@@ -7,12 +7,12 @@
   "order": 60,
   "page_route": "/downloader",
   "frontend": {
-    "entry": "webui/static/utilities.js",
+    "entry": "features/media_downloader/frontend/entry.js",
+    "template": "features/media_downloader/frontend/view.html",
     "style": [
-      "webui/static/utilities.css"
+      "features/media_downloader/frontend/style.css"
     ],
-    "template": "webui/static/index.html",
-    "mode": "legacy-classic"
+    "mode": "esm"
   },
   "api_prefix": "/api/downloader",
   "backend_entry": "features/media_downloader/backend.py",

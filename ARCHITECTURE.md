@@ -1,12 +1,12 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-24。**Architecture Migration Stage 0〜2実装済み。Stage 3以降は未着手・追加承認待ち。**
+更新日: 2026-09-24。**Architecture Migration Stage 0〜3実装済み。Stage 4以降は未着手・レビュー後の承認待ち。**
 
 ## 技術構成
 
 | 層 | 現在の構成 |
 |---|---|
-| Frontend | HTML / CSS / vanilla JavaScript。既存classic scriptを維持。React/Vue/TypeScript/build工程なし |
+| Frontend | HTML / CSS / vanilla JavaScript、native ES Modules、Registry Navigation、hash router。React/Vue/TypeScript/build工程なし |
 | Backend | Python、標準http.server、Modular Monolith、Feature RegistryとFeature Router |
 | 永続化 | SQLite共有Workbench DB＋既存chats.sqlite3。今回schema変更・DB統合なし |
 | 推論 | 既存llama.cpp/Bonsai。必要時Auto Load、既存Auto Unload |
@@ -28,7 +28,11 @@ features/<id>/feature.json       Feature metadata
 features/<id>/backend.py         Feature Router → 公開Service/legacy facade
 config/features.json            enabled上書き。変更後は再起動
 webui/*.py                      既存機能実装。Stage 4までは物理移動を強制しない
-webui/static/                   既存classic Frontend。そのまま
+webui/static/index.html         Shellのみ。Feature固有DOMを含めない
+frontend/shell/                 Navigation / Router / Loader / Lifecycle
+frontend/shared/                API / Runtime / Draft / Clipboard等
+frontend/styles/                tokens / base / layout / components
+features/<id>/frontend/         entry.js / service.js / view.html / style.css
 ```
 
 `app.py`にはFeature API、HTTP Handler、SQL、Chat生成、Runtime処理を置かない。新しいFeature追加時に中央のifを増やさない。
@@ -40,13 +44,13 @@ webui/static/                   既存classic Frontend。そのまま
 1. 新規Feature directoryへJSON manifestとPython backend entryを置く。
 2. backend entryの `routes(context)` は `Route` の列を返す。handlerはbody/paramsを検証しServiceを呼ぶ。SQLや直接のfilesystem操作をRouterに置かない。
 3. Feature内のServiceは `.service` 等の相対importで利用可能。Registryはentryを専用packageとして読み込む。sys.path追加不要。
-4. Backendは再起動で登録。Frontendの自動navigation/loaderはStage 3まで未実装。
+4. Backendは再起動で登録。Frontendは同じmetadataからNavigationを生成し、選択Featureのtemplate/CSSとES Moduleを読み込む。
 
 既存Feature: chat / workbench（Vision・WD14含む）/ image_tools / prompt_library / character_manager / video_prompt / media_downloader。
 
 `GET /api/features` は検証結果とmetadata、enabled/disabled/invalid、operationごとのruntime可用性を返す。`config/features.json` に例として `{"video_prompt": false}` を設定すると、そのFeatureのAPIは登録されず404になる。DB・Assetsは削除しない。Bonsai OFFはdisabledを意味しない。Analyzeのruntime_unavailableとCPU閲覧/編集のavailableを区別する。推論要求のAuto Loadは既存どおり。
 
-Manifest fieldの一覧・契約・互換aliasは `ARCHITECTURE_MIGRATION_STAGE_0_2.md` を参照。`page_route` は今はmetadataであり新URL配信を意味しない。
+Manifest fieldの一覧・契約・互換aliasは `ARCHITECTURE_MIGRATION_STAGE_0_2.md` を参照。`page_route` は `#` を付けたhash routeに対応する。例: `/video-prompt` → `#/video-prompt`。深いHTTP pathのfallbackは追加していない。
 
 ## Dependency / Compatibility
 
@@ -58,7 +62,7 @@ Manifest fieldの一覧・契約・互換aliasは `ARCHITECTURE_MIGRATION_STAGE_
 
 ## HTTPと保存の互換性
 
-既存API URL・action payload・responseを維持。Transportでloopback client / Host / Originを検査する。Frontendへの静的配信は既存ファイルの許可リストのみで、Python/configを公開しない。Body上限、CSP、nosniff、Range 206/416、shutdown token、既存Start/Stop scriptを維持する。
+既存API URL・action payload・responseを維持。Transportでloopback client / Host / Originを検査する。Frontendへの静的配信はShellとenabled Featureのfrontendディレクトリに限定し、Python/configを公開しない。Body上限、CSP、nosniff、Range 206/416、shutdown token、既存Start/Stop scriptを維持する。
 
 Aliasは `backend/transport/alias.py`、起動はbootstrapに移動。`http://bonsai_local.net/` と `http://127.0.0.1:8765/` を実確認。hostsはユーザーが設定済みで、今回変更していない。
 
@@ -72,9 +76,23 @@ Image → Video Promptは画像観察→編集可能Motion Plan→JSON presetに
 
 ## 残りの段階
 
-- Stage 3: Frontend Shell、ES Modules、Registry navigation、画面lifecycle、global bridge整理。
 - Stage 4: 各Feature Repository、Shared Service、migration台帳、Asset境界。
 - Stage 5: 共通Runtime lease/Job Queue/worker/telemetry。
 - Stage 6: 検索provider、別承認のChat DB統合、互換adapter撤去。
 
-今回これらには進んでいない。詳細: `architecture-plan.md`、Baseline: `MIGRATION_BASELINE.md`、今回の実装・試験・rollback: `ARCHITECTURE_MIGRATION_STAGE_0_2.md`。
+Stage 3完了後も、これらには進んでいない。詳細: `architecture-plan.md`、Baseline: `MIGRATION_BASELINE.md`、今回の実装・試験・rollback: `ARCHITECTURE_MIGRATION_STAGE_0_2.md`。
+
+## Stage 3 Frontend contract（2026-09-24）
+
+詳細と試験結果は [ARCHITECTURE_MIGRATION_STAGE_3.md](ARCHITECTURE_MIGRATION_STAGE_3.md)。全7 Featureを移行済み。旧classic script、固定tab DOM、window.openMaruLibrary / maruStudio / maruUploadは除去。
+
+- index.html: Shell、Navigation container、Feature root、共通Status、Notification/Dialog rootのみ。
+- Feature公開API: `mount(context)`, `unmount()`, `canLeave()`, `saveDraft()`。新Featureはこの契約を守る。
+- context: root、api、navigate(featureId, recordId)、notifications、runtime、drafts、featureMetadata、recordId、signal、scope。既存controllerはdefineFeatureで適合し、scopeのoperation/cleanup/delay/objectURLを使う。
+- Featureはroot配下のみ操作。別FeatureへはNavigation serviceで移動。共通APIはJSON transport/abort/timeoutのみ。
+- Draftはfeature ID＋record ID単位のメモリ。新規保存・会話作成・Studio uploadで実IDへ移管。ページreload後の復元は対象外。
+- 共通statusはShellの再帰timer 1本、重複refreshを共有。Bonsai OFFでもCPU編集を許可。操作Badgeはoperation metadata、Image処理はbackend model.gpuを優先。
+- disabledはNavigation非表示、直接hashはFeature Disabled。import失敗はFeature Failed to Loadで隔離。
+- 静的配信はfrontend/およびenabled Featureのfrontend/内の.js/.css/.htmlのみ。Python・config・manifestを公開しない。
+
+Frontend controllerには既存DOM生成ロジックを残し、機能を全面書き直していない。Backend legacy serviceの分割はStage 4以降であり、今回行っていない。
