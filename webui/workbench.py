@@ -19,6 +19,7 @@ import warnings
 from PIL import Image, ImageOps
 from backend.services.storage import storage
 from backend.services import uploads
+from backend.services.job_context import checkpoint,progress,current
 from backend.services.assets import for_legacy
 ASSET_DB=storage.root("shared_data")/"maru_workbench.db"
 
@@ -165,12 +166,11 @@ def tag_image(job, manager, general=0.35, character=0.85):
             raise ValueError('WD14 model.onnx and selected_tags.csv are missing')
         before = _dependencies.gpu()
         started = time.perf_counter()
-        worker = subprocess.run([sys.executable, str(PROJECT/'webui/wd14_worker.py'),
-            str(folder/'image.png'), str(ROOT/config()['wd14_directory'])],
-            capture_output=True, text=True, encoding='utf-8', timeout=120, creationflags=_dependencies.FLAGS)
-        if worker.returncode:
-            raise RuntimeError('WD14 failed: ' + worker.stderr[-1000:])
-        raw = json.loads(worker.stdout)
+        from backend.services.tool_process import tools
+        progress(None,'WD14 load / CPU ONNX inference','processing')
+        worker = tools.run([sys.executable,str(PROJECT/'webui/wd14_worker.py'),str(folder/'image.png'),str(ROOT/config()['wd14_directory'])],timeout=120)
+        raw = json.loads(worker['stdout'])
+        progress(None,'WD14 worker exited / model unloaded','worker_unloaded')
         raw.update(total_seconds=time.perf_counter()-started, gpu_off=_dependencies.gpu(), gpu_before=before,
                    worker_exited=True, model_repo=config()['wd14_repo'], revision=config()['wd14_revision'])
         raw_path.write_text(json.dumps(raw, ensure_ascii=False), encoding='utf-8')
@@ -190,57 +190,54 @@ def tag_image(job, manager, general=0.35, character=0.85):
 
 
 def completion(manager, prompt, system, image=None, max_tokens=768):
-    with manager.lock:
-        manager.busy += 1
-        try:
-            began = time.perf_counter()
-            started = manager.start(vision=image is not None)
-            state = json.loads((PROJECT/'results/server-state.json').read_text(encoding='utf-8-sig'))
-            # Bound text tokens while allowing up to 1024 image tokens plus template overhead.
-            token_req = urllib.request.Request(urljoin(_dependencies.config()['inference_url'], '/tokenize'),
-                json.dumps({'content':system+'\n'+prompt}).encode(), {'Content-Type':'application/json'})
-            with urllib.request.urlopen(token_req, timeout=30) as response:
-                count = len(json.load(response)['tokens'])
-            if count + max_tokens + (1536 if image else 256) > 8192:
-                raise ValueError('Input exceeds 8K context budget. Shorten the file excerpt or prompt.')
-            content = prompt
-            if image:
-                content = [{'type':'text','text':prompt}, {'type':'image_url','image_url':
-                    {'url':'data:image/png;base64,' + base64.b64encode(Path(image).read_bytes()).decode()}}]
-            body = dict(model=_dependencies.config()['model'], messages=[{'role':'system','content':system},
-                {'role':'user','content':content}], max_tokens=max_tokens, temperature=0.3, top_p=0.8,
-                stream=True, stream_options={'include_usage':True}, cache_prompt=False,
-                chat_template_kwargs={'enable_thinking':False})
-            request = urllib.request.Request(_dependencies.config()['inference_url'], json.dumps(body, ensure_ascii=False).encode(),
-                                             {'Content-Type':'application/json'})
-            text, ttft, usage, timings, finish = '', None, {}, {}, None
-            request_start = time.perf_counter()
-            with _dependencies.Monitor(state['pid']) as mon:
-                with urllib.request.urlopen(request, timeout=180) as response:
-                    for line in response:
-                        if not line.startswith(b'data: ') or line.strip() == b'data: [DONE]':
-                            continue
-                        event = json.loads(line[6:])
-                        usage = event.get('usage') or usage
-                        timings = event.get('timings') or timings
-                        for choice in event.get('choices',[]):
-                            piece = choice.get('delta',{}).get('content') or ''
-                            if piece and ttft is None:
-                                ttft = time.perf_counter()-request_start
-                            text += piece
-                            finish = choice.get('finish_reason') or finish
-            manager.last_activity = time.monotonic()
-            manager.last_counters = _dependencies.metrics()
-            if not text:
-                raise RuntimeError('No visible answer from the model')
-            return dict(output=text, ttft_seconds=ttft, inference_seconds=time.perf_counter()-request_start,
-                total_seconds=time.perf_counter()-began, startup=started, usage=usage,
-                tokens_per_second=timings.get('predicted_per_second'), finish_reason=finish,
-                peak_gpu_mib=max((s['gpu_total_used_mib'] for s in mon.samples),default=None),
-                peak_ram_mib=max((s.get('server_working_set_mib',0) for s in mon.samples),default=None),
-                samples=mon.samples)
-        finally:
-            manager.busy -= 1
+    with manager.lease(vision=image is not None) as lease_start:
+        began = time.perf_counter()
+        started = lease_start
+        state = json.loads((PROJECT/'results/server-state.json').read_text(encoding='utf-8-sig'))
+        # Bound text tokens while allowing up to 1024 image tokens plus template overhead.
+        token_req = urllib.request.Request(urljoin(_dependencies.config()['inference_url'], '/tokenize'),
+            json.dumps({'content':system+'\n'+prompt}).encode(), {'Content-Type':'application/json'})
+        with urllib.request.urlopen(token_req, timeout=30) as response:
+            count = len(json.load(response)['tokens'])
+        if count + max_tokens + (1536 if image else 256) > 8192:
+            raise ValueError('Input exceeds 8K context budget. Shorten the file excerpt or prompt.')
+        content = prompt
+        if image:
+            content = [{'type':'text','text':prompt}, {'type':'image_url','image_url':
+                {'url':'data:image/png;base64,' + base64.b64encode(Path(image).read_bytes()).decode()}}]
+        body = dict(model=_dependencies.config()['model'], messages=[{'role':'system','content':system},
+            {'role':'user','content':content}], max_tokens=max_tokens, temperature=0.3, top_p=0.8,
+            stream=True, stream_options={'include_usage':True}, cache_prompt=False,
+            chat_template_kwargs={'enable_thinking':False})
+        request = urllib.request.Request(_dependencies.config()['inference_url'], json.dumps(body, ensure_ascii=False).encode(),
+                                         {'Content-Type':'application/json'})
+        text, ttft, usage, timings, finish = '', None, {}, {}, None
+        request_start = time.perf_counter()
+        with _dependencies.Monitor(state['pid']) as mon:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                for line in response:
+                    checkpoint();manager.touch()
+                    if not line.startswith(b'data: ') or line.strip() == b'data: [DONE]':
+                        continue
+                    event = json.loads(line[6:])
+                    usage = event.get('usage') or usage
+                    timings = event.get('timings') or timings
+                    for choice in event.get('choices',[]):
+                        piece = choice.get('delta',{}).get('content') or ''
+                        if piece and ttft is None:
+                            ttft = time.perf_counter()-request_start
+                        text += piece
+                        finish = choice.get('finish_reason') or finish
+        manager.last_activity = time.monotonic()
+        manager.last_counters = _dependencies.metrics()
+        if not text:
+            raise RuntimeError('No visible answer from the model')
+        return dict(output=text, ttft_seconds=ttft, inference_seconds=time.perf_counter()-request_start,
+            total_seconds=time.perf_counter()-began, startup=started, usage=usage,
+            tokens_per_second=timings.get('predicted_per_second'), finish_reason=finish,
+            peak_gpu_mib=max((s['gpu_total_used_mib'] for s in mon.samples),default=None),
+            peak_ram_mib=max((s.get('server_working_set_mib',0) for s in mon.samples),default=None),
+            samples=mon.samples)
 
 
 def analyze(job, manager, question):
@@ -324,7 +321,7 @@ def convert(manager,body):
 
 
 def action(manager,body):
-    with manager.lock, LOCK:
+    with LOCK:
         operation=body.get('action')
         if operation=='convert':
             return convert(manager,body)

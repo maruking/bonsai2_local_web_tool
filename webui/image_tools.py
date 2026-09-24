@@ -11,7 +11,6 @@ PROJECT=Path(__file__).resolve().parents[1]
 ROOT=PROJECT.parents[1]
 DATA=storage.root('image_tools')
 LOCK=threading.RLock()
-RUNNING=threading.Lock()
 CONFIG=FeatureConfig('image_tools',legacy='utilities.json',keys=('max_upload_bytes', 'max_input_pixels', 'max_output_pixels', 'max_batch', 'storage_limit_bytes', 'gpu_free_floor_mib', 'upscalers', 'background_models'))
 def config():return CONFIG.read()
 def folder(ident):
@@ -27,10 +26,7 @@ def save(value):
         tmp.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf-8');tmp.replace(target)
 def init():
     DATA.mkdir(parents=True,exist_ok=True)
-    for p in DATA.glob('*/info.json'):
-        v=json.loads(p.read_text(encoding='utf-8'))
-        if v.get('status') in ('queued','running'):
-            v.update(status='interrupted',error='UI再起動により中断。出力を確認して再実行してください。');save(v)
+
 def registry():
     cfg=config();models=[]
     for kind,key in [('upscale','upscalers'),('background','background_models')]:
@@ -90,7 +86,7 @@ def encode(im,path,fmt,quality,background):
         bg=Image.new('RGBA',im.size,background);bg.alpha_composite(im.convert('RGBA'));im=bg.convert('RGB')
     kw={'quality':quality} if fmt in ('JPEG','WEBP','AVIF') else {}
     im.save(path,format=fmt,**kw)
-def submit(body,manager):
+def prepare_job(body):
     ids=body.get('ids',[]);op=body.get('operation')
     if not isinstance(ids,list) or not 1<=len(ids)<=config()['max_batch'] or op not in ('resize','crop','convert','upscale','background'):raise ValueError('Select 1–20 images and a valid operation')
     for ident in ids:
@@ -101,9 +97,6 @@ def submit(body,manager):
         model=next((m for m in registry()['models'] if m['id']==body.get('model') and m['kind']==op),None)
         if not model:raise ValueError('Select a configured model')
         if not model['ready']:raise ValueError('モデルを配置してください: '+' / '.join(model['missing']))
-        if model['gpu']:
-            free=_dependencies.gpu()['free_mib']
-            if free<config()['gpu_free_floor_mib']:raise ValueError(f'空きVRAM {free} MiB。安全余裕の設定値未満です。Bonsai等を手動停止して再実行してください。')
     fmt=body.get('format','PNG');quality=int(body.get('quality',90))
     if fmt not in registry()['formats'] or not 1<=quality<=100:raise ValueError('Invalid format/quality')
     if op=='resize':bounded_size(int(body.get('width',0)),int(body.get('height',0)))
@@ -116,64 +109,28 @@ def submit(body,manager):
             w=int(body['width']);h=max(1,round(w*item['height']/item['width'])) if body.get('aspect_lock',True) else int(body['height'])
         bounded_size(w,h);estimate+=w*h*12 # output, temporary image, and ZIP overhead
     if sum(p.stat().st_size for p in DATA.rglob('*') if p.is_file())+estimate>config()['storage_limit_bytes']:raise ValueError('出力用の保存容量上限を超えます。古いJobを退避するか画像を小さくしてください。')
-    if not RUNNING.acquire(blocking=False):raise ValueError('画像処理を実行中です。完了後に再実行してください。')
-    try:
-        ident=uuid.uuid4().hex;folder(ident).mkdir();job={'id':ident,'status':'queued','operation':op,'total':len(ids),'completed':0,'outputs':[],'errors':[],'created_at':time.time()};save(job)
-        threading.Thread(target=process,args=(job,body,model,manager),daemon=True).start();return job
-    except Exception:RUNNING.release();raise
-def process(job,body,model,manager):
-    Monitor = _dependencies.Monitor
-    begin=time.perf_counter();job['status']='running';save(job);dest=folder(job['id'])
-    try:
-        for index,ident in enumerate(body['ids'],1):
-            try:
-                inp=load(ident);start=time.perf_counter();stats={'gpu':bool(model and model['gpu'])}
-                with Image.open(folder(ident)/'input.png') as opened:im=opened.convert('RGBA')
-                before_size=im.size;op=body['operation']
-                if op=='upscale':
-                    scale=int(body.get('scale',4));native=model['native_scale'];bounded_size(im.width*native,im.height*native)
-                    # Do not stop Bonsai. Serialize local GPU starts and check available memory again.
-                    with manager.lock:
-                        before=_dependencies.gpu();stats['gpu_before']=before
-                        if before['free_mib']<config()['gpu_free_floor_mib']:raise ValueError('空きVRAMが設定値未満です。手動解放後に再実行してください。')
-                        raw=dest/f'upscale-{index}.png';cmd=[str(ROOT/model['runtime']),'-i',str(folder(ident)/'input.png'),'-o',str(raw),'-m',str(ROOT/model['model_directory']),'-n',model['model_name'],'-s',str(native),'-t',str(model['tile']),'-g','0','-j','1:1:1']
-                        with (dest/f'worker-{index}.log').open('w',encoding='utf-8') as log:
-                            worker=subprocess.Popen(cmd,stdout=log,stderr=log,creationflags=_dependencies.FLAGS,cwd=str(ROOT/model['runtime']).rsplit('\\',1)[0])
-                            try:
-                                with Monitor(worker.pid) as mon:code=worker.wait(timeout=600)
-                            except Exception:worker.kill();worker.wait();raise
-                        stats.update(worker_pid=worker.pid,worker_exited=True,samples=mon.samples,gpu_after=_dependencies.gpu())
-                        if code or not raw.is_file():raise RuntimeError('Upscaler failed. See '+str(dest/f'worker-{index}.log'))
-                    with Image.open(raw) as result:im=result.convert('RGBA')
-                    target=(before_size[0]*scale,before_size[1]*scale)
-                    if im.size!=target:im=im.resize(target,Image.Resampling.LANCZOS)
-                    stats['native_scale']=native;stats['output_scale']=scale
-                elif op=='background':
-                    raw=dest/f'background-{index}.png';mask=dest/f'mask-{index}.png'
-                    command=[sys.executable,str(PROJECT/'webui/background_worker.py'),str(ROOT/model['path']),str(folder(ident)/'input.png'),str(raw),str(mask),model['backend']]
-                    worker=subprocess.run(command,capture_output=True,text=True,timeout=600,creationflags=_dependencies.FLAGS)
-                    if worker.returncode:raise RuntimeError('Background worker: '+worker.stderr[-1000:])
-                    stats.update(json.loads(worker.stdout))
-                    with Image.open(raw) as result:im=result.convert('RGBA')
-                else:im=cpu(im,body)
-                fmt='PNG' if op=='background' else body.get('format','PNG');ext={'PNG':'png','JPEG':'jpg','WEBP':'webp','AVIF':'avif'}[fmt]
-                filename=f'{index:02d}-{Path(inp["name"]).stem[:60]}-{op}.{ext}'
-                filename=re.sub(r'[^\w.\-]','_',filename)
-                encode(im,dest/filename,fmt,int(body.get('quality',90)),body.get('background','#ffffff'))
-                out={'input':inp['name'],'filename':filename,'original_resolution':list(before_size),'output_resolution':list(im.size),'format':fmt,'seconds':time.perf_counter()-start,'metrics':stats,'url':'/api/images/file/'+job['id']+'/'+filename}
-                if op=='background':out['mask_url']='/api/images/file/'+job['id']+'/'+mask.name
-                job['outputs'].append(out)
-            except Exception as exc:job['errors'].append({'input_id':ident,'error':str(exc)})
-            job['completed']=index;save(job)
-        with zipfile.ZipFile(dest/'outputs.zip','w',zipfile.ZIP_DEFLATED) as archive:
-            for out in job['outputs']:
-                archive.write(dest/out['filename'],out['filename'])
-                if out.get('mask_url'):
-                    name=out['mask_url'].rsplit('/',1)[-1];archive.write(dest/name,name)
-        job.update(status='complete' if not job['errors'] else 'partial' if job['outputs'] else 'failed',seconds=time.perf_counter()-begin,zip_url='/api/images/file/'+job['id']+'/outputs.zip');save(job)
-    except Exception as exc:
-        job.update(status='failed',error=str(exc),seconds=time.perf_counter()-begin);save(job)
-    finally:RUNNING.release()
+    return dict(body,_model=model)
+
+_jobs=None
+def bind_jobs(jobs):
+    global _jobs
+    _jobs=jobs
+def submit(body,manager):
+    if not _jobs:raise RuntimeError('Common Job Service unavailable')
+    job=_jobs.submit('image_tools','process',body)
+    return job_view(job['id'])
+def job_view(ident):
+    if _jobs:
+        try:
+            job=_jobs.repository.get(ident)
+            result=job['result'] or dict(id=ident,operation=job['input'].get('operation'),total=len(job['input'].get('ids',[])),completed=0,outputs=[],errors=[])
+            if (folder(ident)/'info.json').is_file():result=load(ident)|result if job['result'] else load(ident)
+            result=dict(result,id=ident,status='complete' if job['status']=='succeeded' else job['status'],job_id=ident)
+            if job['error']:result['error']=job['error']
+            return result
+        except ValueError:pass
+    return load(ident)
+
 def asset(path):
     match=re.fullmatch(r'/api/images/file/([a-f0-9]{32})/([\w.\-]+)',path)
     if not match:return None

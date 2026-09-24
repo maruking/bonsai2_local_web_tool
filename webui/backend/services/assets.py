@@ -10,7 +10,46 @@ from backend.repositories.assets import AssetRepository
 class AssetService:
     def __init__(self, database=None, roots=None):
         self.database=database or DatabaseFactory(storage.root('shared_data')/'maru_workbench.db')
-        self.storage=roots or storage;self.repository=AssetRepository(self.database)
+        self.storage=roots or Storage();self.repository=AssetRepository(self.database)
+        self.storage.roots.update({k:Path(v) for k,v in self.repository.roots().items()})
+    def mount_root(self,path,prefix='downloads'):
+        path=Path(path).resolve();ident=prefix+'_'+hashlib.sha256(str(path).encode()).hexdigest()[:16]
+        self.repository.register_root(ident,str(path));self.storage.roots[ident]=path
+        return ident
+    def store_stream(self,chunks,root_id,suffix,*,relative_path=None,source='',role='result',kind='derived',max_bytes=None,parent_id=None):
+        from backend.services.job_context import checkpoint
+        ident=uuid.uuid4().hex;relative_path=relative_path or ident+suffix
+        target=self.storage.resolve(root_id,relative_path);staging=self.storage.root('temp');staging.mkdir(parents=True,exist_ok=True)
+        stage=staging/(ident+'.part');journal=staging/(ident+'.json')
+        value=dict(id=ident,root_id=root_id,relative_path=relative_path,sha256='',mime=mimetypes.guess_type(relative_path)[0] or 'application/octet-stream',width=None,height=None,created_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),source=source,role=role,kind=kind,status='pending')
+        journal.write_text(json.dumps(value),encoding='utf-8')
+        try:
+            self.repository.add(value,parent_id);size=0;digest=hashlib.sha256()
+            with stage.open('xb') as stream:
+                for chunk in chunks:
+                    checkpoint();size+=len(chunk)
+                    if max_bytes is not None and size>max_bytes:raise ValueError('Streaming asset limit exceeded')
+                    stream.write(chunk);digest.update(chunk)
+            if not size:raise ValueError('Empty streaming asset')
+            value['sha256']=digest.hexdigest()
+            try:
+                with Image.open(stage) as im:value.update(width=im.width,height=im.height,mime=Image.MIME.get(im.format,value['mime']))
+            except OSError:pass
+            self.repository.metadata(ident,value);checkpoint();self._finalize(stage,target)
+            check=hashlib.sha256()
+            with target.open('rb') as stream:
+                for chunk in iter(lambda:stream.read(1024*1024),b''):checkpoint();check.update(chunk)
+            if check.hexdigest()!=value['sha256']:raise ValueError('Finalized asset hash mismatch')
+            self.repository.status(ident,'ready');value['status']='ready'
+        except Exception as exc:
+            value.update(status='failed',error=type(exc).__name__)
+            try:self.repository.status(ident,'failed',type(exc).__name__)
+            except Exception:pass
+            journal.write_text(json.dumps(value),encoding='utf-8');raise
+        journal.write_text(json.dumps(value),encoding='utf-8');return value
+    def store_file(self,path,root_id,**options):
+        path=Path(path)
+        with path.open('rb') as stream:return self.store_stream(iter(lambda:stream.read(1024*1024),b''),root_id,path.suffix,**options)
     def _metadata(self, raw, relative):
         width=height=None;mime=mimetypes.guess_type(relative)[0] or 'application/octet-stream'
         try:
@@ -69,6 +108,10 @@ class AssetService:
         if value['status']!='ready':raise ValueError('Asset is not ready')
         # Public locator has no absolute path or database handle.
         return {k:value[k] for k in ('id','root_id','relative_path','mime','sha256')}
+    def file_path(self,ident):
+        value=self.resolve_asset(ident)
+        if value['root_id'] not in self.storage.roots:self.storage.roots.update({k:Path(v) for k,v in self.repository.roots().items()})
+        return self.storage.resolve(value['root_id'],value['relative_path'])
     def read_bytes(self, ident):
         value=self.resolve_asset(ident)
         return self.storage.resolve(value['root_id'],value['relative_path']).read_bytes()

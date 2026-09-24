@@ -27,6 +27,8 @@ class Application:
     registry: Registry
     dependencies: LegacyDependencies
     chat: ChatService
+    jobs: object = None
+    resources: object = None
     routes: RouteTable = field(default_factory=RouteTable)
     shutdown_token: str = field(default_factory=lambda: secrets.token_urlsafe(32))
     _legacy: dict = field(default_factory=dict)
@@ -74,7 +76,17 @@ def build_application(*, runtime=None, registry=None, initialize=True):
         lambda: json.loads((settings.PROJECT / 'config/tower-schema.json').read_text(encoding='utf-8')))
     registry = registry or Registry(settings.PROJECT, overrides=settings.feature_overrides()).discover()
     dependencies = LegacyDependencies(settings.config, platform.gpu, platform.metrics, platform.FLAGS, load_monitor())
-    context = Application(runtime, registry, dependencies, chat)
+    from backend.services.jobs import JobService
+    from backend.services.gpu_resources import ResourceManager
+    from backend.services.assets import AssetService
+    from backend.services.storage import storage
+    config=json.loads((settings.PROJECT/'config/services/jobs.json').read_text(encoding='utf-8'))
+    resources=ResourceManager(config)
+    resources.runtime=runtime if isinstance(runtime,Manager) else None
+    if isinstance(runtime,Manager):runtime.resources=resources
+    database=DatabaseFactory(storage.root('shared_data')/'maru_workbench.db')
+    jobs=JobService(database,resources,config,AssetService(database) if initialize else None)
+    context = Application(runtime, registry, dependencies, chat,jobs,resources)
     context.routes.register('core', system_routes(context))
     registry.register(context, context.routes)
     context.routes.freeze()
@@ -87,6 +99,7 @@ def main():
     server = http.server.ThreadingHTTPServer((cfg['webui_host'], cfg['webui_port']), Handler)
     server.application = context
     server.daemon_threads = True
+    context.jobs.start()
     alias = None
     try:
         try:
@@ -103,6 +116,7 @@ def main():
             json.dumps(context.registry.public({}), ensure_ascii=False, indent=2), encoding='utf-8')
         server.serve_forever(poll_interval=0.2)
     finally:
+        context.jobs.stop()
         context.runtime.done.set()
         if alias:
             alias.shutdown()

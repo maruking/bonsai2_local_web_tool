@@ -1,0 +1,31 @@
+{
+  "id": "runtime",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Runtime",
+  "section": "system",
+  "order": 90,
+  "page_route": "/runtime",
+  "frontend": {
+    "entry": "features/runtime/frontend/entry.js",
+    "template": "features/runtime/frontend/view.html",
+    "style": [
+      "features/runtime/frontend/style.css"
+    ],
+    "mode": "esm"
+  },
+  "api_prefix": "/api/v1/runtime",
+  "backend_entry": "features/runtime/backend.py",
+  "vram": "none",
+  "operations": {
+    "browse": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "runtime"
+  ],
+  "requires": [],
+  "optional": [],
+  "default_enabled": true
+}

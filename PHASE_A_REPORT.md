@@ -1,5 +1,14 @@
 # Phase A report — 2026-09-23
 
+## Architecture Migration Stage 5 — 2026-09-24
+
+SQLite永続Jobと共通Runtime Lease、bounded worker、GPU admission、Cancel/Recovery、Asset output、Jobs/Runtime UIを実装。新packageなし。Stage 6未着手。
+
+Stage 5障害/拡張試験19件とJob復元JS試験が通過。実Workbenchのcancel_requested→cancelled、停止/再起動→interruptedを確認。Chat推論中のstatus最大約26.5 ms、Lease count=1。実WD14 CPU・Vision・Video・画像20枚ZIPが通過。外部llama利用でidle延長後、Auto Unloadで所有process終了・GPU-wide 7,305 MiB減少。15分設定へ復元。
+
+旧業務行すべてとbackup内545ファイルの一致、FK/integrity、Asset audit異常0を確認。実ブラウザーで全画面、Vision処理中の移動、Image Jobの再読込復元を確認。WDDMのdesktop分類などの制限、試験範囲、rollbackは[Stage 5報告](ARCHITECTURE_MIGRATION_STAGE_5.md)。以下は過去段階の履歴。
+
+
 ## Architecture Migration Stage 3 — 2026-09-24
 
 Frontend Shell / Registry Navigation / native ES Modulesへの移行を実施。全7 Featureに独立template・entry・scoped CSSを配置し、中央の固定panelとclassic scriptsを除去。Phase A/ A-2の機能ロジックとBackend APIは維持。Draft、hash history、mount/unmount、単一status pollingを共通契約化した。React/Vue/TypeScript/npm等の導入なし。

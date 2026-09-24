@@ -1,10 +1,10 @@
 # MARU LOCAL AI WORKBENCH — Architecture Re-Planning
 
 作成日: 2026-09-24
-状態: **設計方針承認済み。Stage 0〜4実装・検証済み。Stage 5以降は未着手、追加承認待ち。**
+状態: **設計方針承認済み。Stage 0〜5実装・検証済み。Stage 6は未着手、追加承認待ち。**
 調査対象: `C:\Users\maruk\Models\Bonsai-demo\projects\bonsai2-poc`
 
-原設計調査時は本書だけを作成した。その後の明示的承認によりStage 0〜4を実装した。以下のCurrent Architecture/行番号/調査結果は**移行前Baseline**として保持する。現在の実装はARCHITECTURE.md、ARCHITECTURE_MIGRATION_STAGE_0_2.md、ARCHITECTURE_MIGRATION_STAGE_3.md、ARCHITECTURE_MIGRATION_STAGE_4.mdを正とする。Stage 5以降の内容は引き続き将来案。
+原設計調査時は本書だけを作成した。その後の明示的承認によりStage 0〜5を実装した。以下のCurrent Architecture/行番号/調査結果は**移行前Baseline**として保持する。現在の実装はARCHITECTURE.md、ARCHITECTURE_MIGRATION_STAGE_0_2.md、ARCHITECTURE_MIGRATION_STAGE_3.md、ARCHITECTURE_MIGRATION_STAGE_4.md、ARCHITECTURE_MIGRATION_STAGE_5.mdを正とする。Stage 6の内容は引き続き将来案。
 
 **推奨方針:** ローカル単体運用のまま、Feature Moduleを単位とするモジュール型モノリスへ段階移行する。フロントエンドはvanilla JavaScript＋ブラウザ標準ES Modules。バックエンドはPythonの機能別Router・Service・Repositoryと明示的な依存注入。RegistryでNavigation、画面、API、利用可能な機能を登録し、共通Runtimeと永続Job管理を整える。React、FastAPI、Redis、Dockerの導入は前提にしない。
 
@@ -728,3 +728,9 @@ Stage 4完了。共通DB policy、Prompt/Character/Chat/Asset Repository、owner
 検証: Stage 4 isolated tests 17、既存Registry 11、Video 6、Frontend Python 4 / Node 6、Character、Utilities、旧Library import/export、Downloader mock/Range、実Studio/WD14/Vision、Auto Load/Unload、Aliasおよび7 Feature UI。既存11テーブル全行完全一致、既存データファイル468件hash一致。詳細は `ARCHITECTURE_MIGRATION_STAGE_4.md`。
 
 Stage 5は開始可能。ただし今回の実装作業はStage 4で停止する。Stage 5では既存Job JSON／Image output／Downloader streamingと共通Asset確定の境界を統合し、Runtime lease/永続Job基盤を実装する。画像生成モデルを追加する承認は含まれない。
+
+
+## Stage 5実装反映（2026-09-24）
+
+承認済みStage 5を完了。永続Job、bounded CPU/I/O/GPU worker、Runtime Lease、保守的GPU admission、Cancel/Recovery、Asset finalize、summary telemetryを実装した。Jobs/Runtimeのmanifest/ES Modulesを追加し、中央index.htmlの変更はない。
+実Workbenchの停止/再起動、外部llama idle延長と解放、実Chat/Vision/WD14、ブラウザー移動・再読込復元、既存545ファイル/全業務行の保持を確認。詳細と制限はARCHITECTURE_MIGRATION_STAGE_5.md。Stage 6は追加承認前に開始しない。

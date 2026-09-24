@@ -7,6 +7,7 @@ def routes(context):
     def shutdown(body, params):
         if body.get('token') != context.shutdown_token:
             return Response({'error': 'Bad shutdown token'}, 403)
+        if context.jobs:context.jobs.stop()
         context.runtime.stop()
         return Response({'ok': True}, shutdown=True)
 

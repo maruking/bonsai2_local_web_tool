@@ -1,0 +1,31 @@
+{
+  "id": "jobs",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Jobs",
+  "section": "system",
+  "order": 80,
+  "page_route": "/jobs",
+  "frontend": {
+    "entry": "features/jobs/frontend/entry.js",
+    "template": "features/jobs/frontend/view.html",
+    "style": [
+      "features/jobs/frontend/style.css"
+    ],
+    "mode": "esm"
+  },
+  "api_prefix": "/api/v1/jobs",
+  "backend_entry": "features/jobs/backend.py",
+  "vram": "none",
+  "operations": {
+    "browse": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "jobs"
+  ],
+  "requires": [],
+  "optional": [],
+  "default_enabled": true
+}

@@ -1,4 +1,7 @@
-"""Existing Bonsai lifecycle; Stage 5 scheduling is intentionally deferred."""
+"""Existing Bonsai lifecycle behind leases; short state lock, separate inference/control locks."""
+from contextlib import contextmanager, nullcontext
+import uuid
+from backend.services.job_context import current,checkpoint,progress
 import json
 import threading
 import time
@@ -10,6 +13,13 @@ class Manager:
         self.settings = settings
         self.projector = projector
         self.lock = threading.RLock()
+        self.control_lock = threading.RLock()
+        self.inference_lock = threading.Lock()
+        self.leases = {}
+        self.resources = None
+        self._own = {'bonsai_status':'UNKNOWN','gpu_name':'Unknown','vram_used_mib':0,'vram_free_mib':0,'vram_total_mib':0,'server_pid':None}
+        self._observed_at = 0
+        self.external_usage = None
         self.last_activity = time.monotonic()
         self.last_counters = None
         self.busy = 0
@@ -18,30 +28,29 @@ class Manager:
         self.last_error = None
         self.done = threading.Event()
         if watch:
+            self.refresh()
             threading.Thread(target=self.watch_idle, daemon=True).start()
 
     def active(self):
-        return owned_status()['bonsai_status'] == 'ACTIVE'
+        with self.lock:return self._own['bonsai_status'] == 'ACTIVE'
 
-    def start(self, vision=False):
-        with self.lock:
+    def _start(self, vision=False):
+        with self.control_lock:
             projector = self.projector()
             if vision and not projector.is_file():
                 raise ValueError('Vision projector is missing: ' + str(projector))
+            self.refresh()
             if self.active() and vision:
-                state = json.loads((RESULTS / 'server-state.json').read_text(encoding='utf-8-sig'))
-                if not state.get('projector'):
-                    current = metrics()
-                    if not current or current.get('requests_processing', 0) or current.get('requests_deferred', 0):
-                        raise ValueError('API is busy. Retry Vision after the current request completes.')
-                    self.stop()
+                state=json.loads((RESULTS/'server-state.json').read_text(encoding='utf-8-sig'))
+                if not state.get('projector'):raise ValueError('Loaded runtime has no Vision projector. Stop it manually when idle, then restart.')
             if self.active():
                 self.last_activity = time.monotonic()
                 self.last_counters = metrics()
                 return {'already_active': True, 'startup': None}
             before = gpu()
             started = time.perf_counter()
-            ps('start_bonsai2.ps1', *(['-Projector', str(projector)] if vision else []))
+            ps('start_bonsai2.ps1', *(['-Projector', str(projector)] if projector.is_file() else []))
+            self.refresh()
             elapsed = time.perf_counter() - started
             if not self.active():
                 raise RuntimeError('Startup returned but owned inference process is not active')
@@ -55,51 +64,82 @@ class Manager:
             (RESULTS / 'last-webui-start.json').write_text(json.dumps(self.last_start, indent=2), encoding='utf-8')
             return {'already_active': False, 'startup': self.last_start}
 
-    def stop(self):
+    def refresh(self):
+        # PowerShell/nvidia-smi are outside the state lock. Status reads use this cache.
+        own=owned_status()
+        with self.lock:self._own=own;self._observed_at=time.time()
+    def cached_pid(self):
+        with self.lock:return self._own.get('server_pid')
+    def start(self,vision=False):
+        owner='manual-'+uuid.uuid4().hex
+        req={'runtime_id':'bonsai','estimated_vram_mb':self.resources.config['bonsai_estimated_vram_mb'] if self.resources else None}
+        with (self.resources.acquire(owner,req) if self.resources else nullcontext()):return self._start(vision)
+    @contextmanager
+    def lease(self,vision=False,owner_job_id=None,model_id=None):
+        job=current();owner=owner_job_id or (job.id if job else 'chat-'+uuid.uuid4().hex)
+        model_id=model_id or (job.job.get('runtime',{}).get('model_id') if job else None) or self.settings()['model']
+        if model_id!=self.settings()['model']:raise ValueError('Automatic model switching is not supported')
+        ident=uuid.uuid4().hex
+        requirement={'runtime_id':'bonsai','estimated_vram_mb':self.resources.config['bonsai_estimated_vram_mb'] if self.resources else None}
+        # Resource admission precedes inference serialization, including dispatcher reservations.
+        # Otherwise a Chat waiter can hold inference_lock while a GPU Job holds admission.
+        with (self.resources.acquire(owner,requirement) if self.resources else nullcontext()):
+            while not self.inference_lock.acquire(timeout=.1):checkpoint()
+            try:
+                with self.control_lock, self.lock:
+                    self.leases[ident]=dict(id=ident,runtime_id='bonsai',model_id=model_id,device='cuda:0',owner_job_id=owner,acquired_at=time.time(),last_activity=time.time(),exclusive=True,resource_estimate=requirement)
+                    self.busy+=1
+                try:
+                    started=self._start(vision);checkpoint();progress(None,'Bonsai lease acquired','runtime_acquired')
+                    yield started
+                finally:
+                    with self.lock:self.leases.pop(ident,None);self.busy-=1;self.last_activity=time.monotonic()
+                    progress(None,'Bonsai lease released','runtime_released')
+            finally:self.inference_lock.release()
+    def touch(self):
         with self.lock:
-            if not self.active():
-                return {'already_off': True, 'release': None}
-            result = json.loads(ps('release_vram.ps1'))
-            if self.active():
-                raise RuntimeError('Inference process still active after stop')
-            self.last_release = result
-            self.last_counters = None
-            return {'already_off': False, 'release': result}
+            self.last_activity=time.monotonic()
+            for lease in self.leases.values():lease['last_activity']=time.time()
 
+    def stop(self):
+        with self.control_lock:
+            with self.lock:
+                if self.leases or self.busy:raise ValueError('Runtime has active leases; cancel or wait for the jobs first')
+            self.refresh()
+            if not self.active():return {'already_off':True,'release':None}
+            current_metrics=metrics()
+            if not current_metrics or current_metrics.get('requests_processing',0) or current_metrics.get('requests_deferred',0):raise ValueError('Runtime activity is busy or unknown; not stopping')
+            result=json.loads(ps('release_vram.ps1'));self.refresh()
+            if self.active():raise RuntimeError('Inference process still active after stop')
+            with self.lock:self.last_release=result;self.last_counters=None
+            return {'already_off':False,'release':result}
     def status(self):
         with self.lock:
-            own = owned_status()
-            remain = max(0, int(self.settings()['idle_timeout_minutes'] * 60 - (time.monotonic() - self.last_activity))) if own['bonsai_status'] == 'ACTIVE' else None
-            return dict(version=VERSION, bonsai=own['bonsai_status'], gpu={'name': own['gpu_name'],
-                        'used_mib': own['vram_used_mib'], 'free_mib': own['vram_free_mib'],
-                        'total_mib': own['vram_total_mib']}, server_pid=own['server_pid'],
-                        busy=self.busy > 0, idle_seconds_remaining=remain,
-                        auto_unload=self.settings()['auto_unload'], idle_timeout_minutes=self.settings()['idle_timeout_minutes'],
-                        last_start=self.last_start, last_release=self.last_release, last_error=self.last_error)
-
+            own=dict(self._own);cfg=self.settings()
+            remain=max(0,int(cfg['idle_timeout_minutes']*60-(time.monotonic()-self.last_activity))) if own['bonsai_status']=='ACTIVE' else None
+            return dict(version=VERSION,bonsai=own['bonsai_status'],gpu={'name':own['gpu_name'],'used_mib':own['vram_used_mib'],'free_mib':own['vram_free_mib'],'total_mib':own['vram_total_mib']},server_pid=own['server_pid'],busy=self.busy>0,
+                lease_count=len(self.leases),leases=[dict(v) for v in self.leases.values()],model_id=cfg['model'],last_activity_seconds_ago=max(0,time.monotonic()-self.last_activity),observed_at=self._observed_at,
+                idle_seconds_remaining=remain,auto_unload=cfg['auto_unload'],idle_timeout_minutes=cfg['idle_timeout_minutes'],external_usage=self.external_usage,
+                last_start=self.last_start,last_release=self.last_release,last_error=self.last_error)
     def watch_idle(self):
         while not self.done.wait(self.settings()['status_poll_seconds']):
             try:
+                self.refresh()
+                if not self.settings()['auto_unload'] or not self.active():
+                    with self.lock:self.last_counters=None
+                    continue
+                current_metrics=metrics()
+                if not current_metrics:
+                    with self.lock:self.external_usage=None
+                    continue
+                should_stop=False
                 with self.lock:
-                    if not self.settings()['auto_unload'] or not self.active():
-                        self.last_counters = None
-                        continue
-                    current = metrics()
-                    if not current:
-                        continue  # Metrics unavailable: do not stop an uncertain workload.
-                    counters = (current.get('prompt_tokens_total', 0), current.get('tokens_predicted_total', 0))
-                    if self.last_counters is None:
-                        self.last_counters = current
-                        self.last_activity = time.monotonic()
-                        continue
-                    previous = (self.last_counters.get('prompt_tokens_total', 0),
-                                self.last_counters.get('tokens_predicted_total', 0))
-                    if counters != previous:
-                        self.last_activity = time.monotonic()
-                    self.last_counters = current
-                    if self.busy or current.get('requests_processing', 0) or current.get('requests_deferred', 0):
-                        continue
-                    if time.monotonic() - self.last_activity >= self.settings()['idle_timeout_minutes'] * 60:
-                        self.stop()
+                    counters=(current_metrics.get('prompt_tokens_total',0),current_metrics.get('tokens_predicted_total',0))
+                    previous=None if self.last_counters is None else (self.last_counters.get('prompt_tokens_total',0),self.last_counters.get('tokens_predicted_total',0))
+                    if previous is None or counters!=previous:self.last_activity=time.monotonic()
+                    self.last_counters=current_metrics
+                    self.external_usage=bool(current_metrics.get('requests_processing',0) or current_metrics.get('requests_deferred',0))
+                    should_stop=not self.busy and not self.leases and not self.external_usage and time.monotonic()-self.last_activity>=self.settings()['idle_timeout_minutes']*60
+                if should_stop:self.stop()
             except Exception as exc:
-                self.last_error = str(exc)
+                with self.lock:self.last_error=str(exc)

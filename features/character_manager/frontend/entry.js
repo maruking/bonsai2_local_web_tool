@@ -1,3 +1,4 @@
+import {jobClient} from '/frontend/shared/job-client.js';
 import {createService} from './service.js';
 import {bindOperation} from '/frontend/shared/operation-state.js';
 // Owner: character_manager. Phase A controller adapted to the scoped module contract.
@@ -39,7 +40,8 @@ el('character-ref-filter').onchange=()=>render();
 el('reference-form').onsubmit=e=>{e.preventDefault();task(el('reference-form').querySelector('[type=submit]'),async()=>{const file=el('reference-file').files[0];if(!file)throw Error('画像を選択してください');if(file.size>12*1024**2)throw Error('画像は12 MiBまで');const data=await base64(file,context.signal);current=await ask({action:'reference',character_id:current.id,data,filename:file.name,type:el('reference-type').value,view_angle:el('reference-angle').value,framing:el('reference-framing').value,clothing:el('reference-clothing').value,expression:el('reference-expression').value,source_workflow:el('reference-workflow').value,source_model:el('reference-model').value,prompt:el('reference-prompt').value,notes:el('reference-notes').value,main:el('reference-main').checked,dataset_include:el('reference-dataset').checked});render();await refreshList();el('reference-file').value='';say('Referenceをコピーして登録しました。')})};
 el('method-form').onsubmit=e=>{e.preventDefault();task(el('method-form').querySelector('[type=submit]'),async()=>{current=await ask({action:'method',character_id:current.id,name:el('method-name').value,purpose:el('method-purpose').value,workflow:el('method-workflow').value,required_models:split(el('method-models').value),properties:JSON.parse(el('method-properties').value||'{}'),availability:el('method-availability').value,notes:el('method-notes').value});render();say('Methodを保存しました。')})};
 el('character-add-ref-short').onclick=()=>selected('references');el('character-prompt-short').onclick=()=>el('character-scene').focus();
-el('character-analyze').onclick=()=>task(el('character-analyze'),async()=>{say('Vision解析中。結果を確認後にApplyしてください。');const result=await ask({action:'analyze',character_id:current.id});pendingAnalysis=result;renderAnalysis(result);});
+const background=jobClient(context,'character_manager',j=>say(j.status+' · '+(j.error||j.message||''),!!j.error),async(result,meta)=>{if(current&&current.id!==meta.characterId)return;if(!current)await open(meta.characterId);pendingAnalysis=result;renderAnalysis(result);});
+el('character-analyze').onclick=()=>task(el('character-analyze'),async()=>{say('Vision解析中。結果を確認後にApplyしてください。');await background.submit('analyze',{action:'analyze',character_id:current.id},{characterId:current.id});say('Vision Jobを投入しました。別のFeatureへ移動できます。');});
 function promptBody(){return {character_id:current?.id,target:el('character-target').value,method:el('character-method-choice').value,scene:el('character-scene').value,movement:el('character-action').value,clothing:el('character-clothing').value,expression:el('character-expression').value}}
 el('character-create-prompt').onclick=()=>task(el('character-create-prompt'),async()=>{latestPrompt=await ask({action:'prompt',...promptBody()});el('character-output').value=latestPrompt.prompt;el('character-prompt-info').textContent=`${latestPrompt.model_type} · LOCK属性を維持 · Method ${latestPrompt.method||'not selected'} · CPU` ;say('Promptを作成しました。必要なら編集して保存してください。')});
 el('character-copy-prompt').onclick=()=>copy(el('character-output').value).then(()=>say('Promptをコピーしました。')).catch(e=>say(e.message,true));
@@ -51,5 +53,6 @@ function renderAnalysis(result){const box=el('character-analysis');box.replaceCh
 await refreshList();
 if(context.recordId&&!context.saved)await open(context.recordId);
 bindOperation(context,$('character-analyze'),'analyze');
+background.resume();
 return {snapshot:()=>({current,section,latestPrompt,pendingAnalysis}),restore:s=>{el('character-ref-filter').value=context.saved?.forms.find(f=>f.id==='character-ref-filter')?.value||'ALL';current=s.current;section=s.section;latestPrompt=s.latestPrompt;pendingAnalysis=s.pendingAnalysis;render();if(pendingAnalysis)renderAnalysis(pendingAnalysis);}};
 });

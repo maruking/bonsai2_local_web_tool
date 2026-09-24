@@ -23,3 +23,12 @@ class AssetRepository:
     def classify_legacy(self, ident, role, kind):
         with self.database.transaction() as con:
             con.execute("UPDATE assets SET role=?,kind=? WHERE id=? AND source LIKE 'legacy-%'",(role,kind,ident))
+
+    def roots(self):
+        with self.database.connect() as con:
+            if not con.execute("SELECT name FROM sqlite_master WHERE name='asset_storage_roots'").fetchone():return {}
+            return {r['id']:r['path'] for r in con.execute('SELECT * FROM asset_storage_roots')}
+    def register_root(self,ident,path):
+        with self.database.transaction() as con:con.execute('INSERT OR IGNORE INTO asset_storage_roots VALUES(?,?)',(ident,path))
+    def metadata(self,ident,value):
+        with self.database.transaction() as con:con.execute('UPDATE assets SET sha256=?,mime=?,width=?,height=? WHERE id=?',(value['sha256'],value['mime'],value['width'],value['height'],ident))

@@ -14,6 +14,11 @@ import time
 import uuid
 from urllib.parse import urlparse, urljoin
 import requests
+from backend.services.job_context import current,checkpoint,progress,JobCancelled,JobInterrupted
+from backend.services.assets import AssetService,for_legacy
+from backend.services.database import DatabaseFactory
+ASSET_DB=storage.root("shared_data")/"maru_workbench.db"
+from backend.services.tool_process import tools
 
 PROJECT=Path(__file__).resolve().parents[1]
 CACHE={};LOCK=threading.Lock()
@@ -31,10 +36,9 @@ def inspect(url):
     code=normalize(url)
     # Bound library retries and total wall time; a blocked Instagram request must not hang the UI.
     try:
-        proc=subprocess.run([sys.executable,str(Path(__file__).resolve()),'inspect',code],capture_output=True,text=True,encoding='utf-8',timeout=35,creationflags=subprocess.CREATE_NO_WINDOW)
-        if proc.returncode:raise ValueError('取得できません。投稿の公開状態、認証の要否、Instagram側の制限をご確認ください。')
-        post=json.loads(proc.stdout)
-    except (subprocess.TimeoutExpired,json.JSONDecodeError):raise ValueError('取得できません。Instagramへの接続が制限されたか、時間内に応答しませんでした。') from None
+        proc=tools.run([sys.executable,str(Path(__file__).resolve()),'inspect',code],timeout=35)
+        post=json.loads(proc['stdout'])
+    except (TimeoutError,json.JSONDecodeError,RuntimeError):raise ValueError('取得できません。Instagramへの接続が制限されたか、時間内に応答しませんでした。') from None
     if not isinstance(post,dict) or not isinstance(post.get('media'),list) or not post['media'] or any(not isinstance(m,dict) or m.get('type') not in ('Image','Video') or not isinstance(m.get('url'),str) for m in post['media']):
         raise ValueError('取得できません。取得可能なmediaがありません。')
     ident=uuid.uuid4().hex;post.update(id=ident,shortcode=code,source_url='https://www.instagram.com'+urlparse(url).path.rstrip('/')+'/',queried_at=time.time())
@@ -49,13 +53,14 @@ def validate_media(url):
     for addr in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM):
         if not ipaddress.ip_address(addr[4][0]).is_global:raise ValueError('Local/private network media URL blocked')
 def save(body,preview=False):
-    with LOCK:post=CACHE.get(body.get('id'))
-    if not post or time.time()-post['queried_at']>1800:raise ValueError('URLを再解析してください。')
+    with LOCK:post=body.get('_post') or CACHE.get(body.get('id'))
+    if not post or (not body.get('_post') and time.time()-post['queried_at']>1800):raise ValueError('URLを再解析してください。')
     indices=list(range(len(post['media']))) if body.get('all') else body.get('indices',[])
     if not isinstance(indices,list) or not indices or len(indices)>50 or any(type(i)!=int or not 0<=i<len(post['media']) for i in indices):raise ValueError('保存するmediaを選択してください。')
-    dest=PREVIEWS if preview else Path(config()['instagram_download_directory'])
+    dest=PREVIEWS if preview else Path(body.get('_config',config())['instagram_download_directory'])
     if not dest.is_absolute() or str(dest).startswith('\\\\'):raise ValueError('保存先にはローカルの絶対パスを指定してください。')
-    dest.mkdir(parents=True,exist_ok=True);limit=config()['instagram_max_media_bytes'];outputs=[]
+    dest.mkdir(parents=True,exist_ok=True);limit=body.get('_config',config())['instagram_max_media_bytes'];outputs=[]
+    asset_service=for_legacy(ASSET_DB);root_id=asset_service.mount_root(dest,'media_previews' if preview else 'downloads')
     session=requests.Session();session.trust_env=False
     for i in dict.fromkeys(indices):
         media=post['media'][i];url=media['url'];response=None
@@ -71,24 +76,27 @@ def save(body,preview=False):
             if not extension:raise ValueError('Unsupported media format')
             stamp=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
             name=uuid.uuid4().hex+extension if preview else post['shortcode']+'_'+stamp+f'_{i+1:02d}_'+uuid.uuid4().hex[:8]+extension
-            final=dest/name;part=dest/(name+'.part');total=0;began=time.monotonic()
-            try:
-                with part.open('xb') as stream:
-                    for chunk in response.iter_content(1024*256):
-                        total+=len(chunk)
-                        if total>limit or time.monotonic()-began>180:raise ValueError('Media size/time limit exceeded')
-                        stream.write(chunk)
-                if not total:raise ValueError('Empty media')
-                part.rename(final)
-            except Exception:
-                part.unlink(missing_ok=True);raise
+            final=dest/name;began=time.monotonic();size=[0]
+            def chunks():
+                for chunk in response.iter_content(1024*256):
+                    checkpoint()
+                    if time.monotonic()-began>180:raise ValueError('Media time limit exceeded')
+                    size[0]+=len(chunk);yield chunk
+            asset=asset_service.store_stream(chunks(),root_id,extension,relative_path=name,source=current().id if current() else 'media_downloader',role='download',kind='original',max_bytes=limit)
+            total=size[0]
             metadata={'source_url':post.get('source_url'),'post_id':post.get('post_id',post['shortcode']),'shortcode':post['shortcode'],
                 'media_type':media['type'],'media_index':i+1,'original_filename':Path(urlparse(media['url']).path).name,
                 'downloaded_date':dt.datetime.now(dt.timezone.utc).isoformat(),'bytes':total,'content_type':mime,
                 'width':media.get('width'),'height':media.get('height'),'duration':media.get('duration'),'reencoded':False}
-            if not preview:final.with_suffix(final.suffix+'.json').write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding='utf-8')
+            if not preview:
+                sidecar=asset_service.store_stream([json.dumps(metadata,ensure_ascii=False,indent=2).encode()],root_id,'.json',relative_path=name+'.json',source=current().id if current() else 'media_downloader',role='metadata',kind='derived',parent_id=asset['id'])
+                if current():current().output(sidecar,'metadata')
+            if current():current().output(asset,'download')
+            progress((len(outputs)+1)/len(indices)*100,'Downloaded media '+str(i+1),'processing')
             media['file_size']=total
-            outputs.append({'path':str(final),'bytes':total,'index':i,'url':'/api/downloader/preview/'+name if preview else None,'metadata':metadata})
+            outputs.append({'path':str(final),'bytes':total,'index':i,'url':'/api/downloader/preview/'+name if preview else None,'metadata':metadata,'asset_id':asset['id']})
+        except (JobCancelled,JobInterrupted):
+            session.close();raise
         except Exception as exc:
             session.close()
             return {'saved':outputs,'error':'取得できません: '+str(exc)[:400]}
@@ -96,6 +104,15 @@ def save(body,preview=False):
             if response is not None:response.close()
     session.close()
     return {'saved':outputs}
+
+def prepare_job(body):
+    if body.get('action') not in ('inspect','save','preview'):raise ValueError('Unsupported Downloader job operation')
+    result={k:v for k,v in body.items() if not k.startswith('_')}
+    if result.get('action') in ('save','preview'):
+        with LOCK:post=CACHE.get(result.get('id'))
+        if not post or time.time()-post['queried_at']>1800:raise ValueError('URLを再解析してください。')
+        result['_post']=json.loads(json.dumps(post));result['_config']=config()
+    return result
 
 def preview_file(path):
     m=re.fullmatch(r'/api/downloader/preview/([a-f0-9]{32}\.(?:jpg|png|webp|mp4|webm|mov|m4v))',path)
@@ -112,10 +129,6 @@ def action(body):
     if body.get('action')=='save':return save(body)
     if body.get('action')=='preview':
         PREVIEWS.mkdir(parents=True,exist_ok=True)
-        for file in PREVIEWS.iterdir():
-            if time.time()-file.stat().st_mtime>1800:
-                try:file.unlink()
-                except OSError:pass
         if sum(f.stat().st_size for f in PREVIEWS.iterdir())>1024**3:raise ValueError('Preview cache is full; retry after 30 minutes')
         return save(body,preview=True)
     if body.get('action')=='settings':return settings(body)

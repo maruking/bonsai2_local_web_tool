@@ -1,3 +1,4 @@
+import {createJobIndicator} from '../shared/job-status.js';
 import {request,requestCounts} from '../shared/api.js';
 import {DraftStore} from '../shared/draft-store.js';
 import {notifications} from '../shared/notifications.js';
@@ -10,6 +11,7 @@ import {diagnostics} from './lifecycle.js';
 const host=document.getElementById('feature-root'),nav=document.getElementById('navigation');
 const notices=notifications(document.getElementById('notifications')),drafts=new DraftStore();
 const runtime=createRuntime(message=>notices.show('状態取得: '+message,true));
+let jobIndicator;
 let features=[],current=null,acceptedHash='',controller=null,queue=Promise.resolve(),sequence=0;
 function message(title,detail){const section=document.createElement('section'),h=document.createElement('h2'),p=document.createElement('p');section.className='route-message';h.textContent=title;p.textContent=detail;section.append(h,p);host.replaceChildren(section);}
 function debug(){const resources=diagnostics();document.documentElement.dataset.lifecycle=JSON.stringify({...resources,...runtime.diagnostics(),requests:requestCounts()});}
@@ -45,10 +47,11 @@ async function transition(route,hash,ticket){
 }
 const router=createRouter((route,hash)=>{const ticket=++sequence;if(!current)controller?.abort();queue=queue.then(()=>transition(route,hash,ticket)).catch(error=>{console.error(error);message('Feature Failed to Load',error.message);});});
 addEventListener('beforeunload',()=>current?.saveDraft());
-addEventListener('pagehide',event=>{if(!event.persisted){controller?.abort();runtime.stop();router.dispose();}});
+addEventListener('pagehide',event=>{if(!event.persisted){controller?.abort();runtime.stop();jobIndicator?.stop();router.dispose();}});
 addEventListener('pageshow',event=>{if(event.persisted)runtime.refresh();});
 try{
   const registry=await request('/api/features');features=registry.features;buildNavigation(nav,features);
   if(!location.hash){const first=features.filter(f=>f.status==='enabled').sort((a,b)=>a.order-b.order)[0];if(first)history.replaceState(null,'',routeHash(first));}
+  if(features.some(f=>f.id==='jobs'&&f.status==='enabled'))jobIndicator=createJobIndicator(document.getElementById('gpu-summary'));
   runtime.start();router.start();
 }catch(error){console.error(error);message('Workbench Failed to Load',error.message);}

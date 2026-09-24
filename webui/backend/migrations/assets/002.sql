@@ -1,0 +1,1 @@
+CREATE TABLE asset_storage_roots(id TEXT PRIMARY KEY,path TEXT NOT NULL UNIQUE);

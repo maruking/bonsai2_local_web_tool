@@ -1,3 +1,4 @@
+import {jobClient} from '/frontend/shared/job-client.js';
 import {createService} from './service.js';
 import {bindOperation} from '/frontend/shared/operation-state.js';
 // Owner: Video Prompt. Reuses Phase A-2 controller; globals replaced by context.
@@ -41,7 +42,11 @@ el('upload').onchange=e=>upload(e.target.files[0]);el('drop').ondragover=e=>{e.p
 el('jobs').onchange=()=>task(async()=>{if(el('jobs').value)showSource(await service.job(el('jobs').value))});
 el('character').onchange=()=>{relation=null;showCharacter();say('Characterを変更しました。Generate PromptでLOCK属性を反映してください。')};
 el('use-reference').onclick=()=>task(async()=>{showSource(await ask({action:'reference',character_id:el('character').value,reference_id:el('reference').value}));await refreshSources()});
-el('analyze').onclick=()=>task(async()=>{if(!job)throw Error('先に画像を選択してください。');say('Vision解析中… [VRAM]');const r=await ask({action:'analyze',job_id:job.id});el('raw').textContent=r.raw_output||'';if(r.error)throw Error(r.error);for(const k of info.analysis_fields)el('a-'+k).value=r.analysis[k];say('観察結果を取得しました。修正後、Create Motion Planを押してください。');context.runtime.refresh()});
+const background=jobClient(context,'video_prompt',j=>say(j.status+' · '+(j.error||j.message||''),!!j.error),async(r,meta)=>{
+ if(job&&job.id!==meta.jobId)return;if(!job)showSource(await service.job(meta.jobId));
+ el('raw').textContent=r.raw_output||'';if(r.error)throw Error(r.error);for(const k of info.analysis_fields)el('a-'+k).value=r.analysis[k];say('観察結果を取得しました。修正後、Create Motion Planを押してください。');context.runtime.refresh();
+});
+el('analyze').onclick=()=>task(async()=>{if(!job)throw Error('先に画像を選択してください。');await background.submit('analyze',{action:'analyze',job_id:job.id},{jobId:job.id});say('Vision Jobを投入しました。別のFeatureへ移動できます。');});
 el('plan').onclick=()=>task(async()=>{applyPlan(await ask({action:'plan',analysis:analysis(),duration:Number(el('duration').value)}));say('画像の観察結果から控えめなMotion Planを作成しました。各MotionとTimelineを編集できます。')});
 el('duration-preset').onchange=()=>{if(el('duration-preset').value!=='custom')el('duration').value=el('duration-preset').value;say('尺を変更した場合はScale Timelineを押してください。')};
 el('duration').onchange=()=>{el('duration-preset').value='custom';say('Scale TimelineでTimelineの尺を合わせてください。')};
@@ -57,6 +62,7 @@ el('save').onclick=()=>task(async()=>{const record=await ask({action:'save',...b
 await ensure();await refreshSaved();
 if(context.recordId&&!context.saved)await openSaved(context.recordId);
 bindOperation(context,el('analyze'),'analyze');
+background.resume();
 return {
  snapshot:()=>({sourceRecordId,job,relation,plan:readPlan(),analysis:analysis(),savedId:el('saved').value,lastSavedId,preview:el('preview').getAttribute('src'),previewHidden:el('preview').hidden,sourceName:el('source-name').textContent,raw:el('raw').textContent,comparison:[...el('comparison').children].map(n=>({tag:n.tagName,text:n.textContent}))}),
  restore:s=>{lastSavedId=s.lastSavedId;el('open').hidden=!lastSavedId;el('open').onclick=()=>context.navigate('prompt_library',lastSavedId);el('raw').textContent=s.raw;el('comparison').replaceChildren(...s.comparison.map(n=>node(n.tag,n.text)));sourceRecordId=s.sourceRecordId;job=s.job;relation=s.relation;if(job){el('preview').src=job.preview;el('preview').hidden=!job.preview;el('source-name').textContent=job.name;}el('preview').src=s.preview||'';el('preview').hidden=s.previewHidden;el('source-name').textContent=s.sourceName;for(const k of info.analysis_fields)el('a-'+k).value=s.analysis[k]||'';applyPlan(s.plan);},

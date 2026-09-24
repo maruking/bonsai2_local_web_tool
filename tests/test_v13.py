@@ -14,7 +14,7 @@ from backend.transport.http import Handler
 checks={}
 def check(key):checks[key]=True;print(key,flush=True)
 with tempfile.TemporaryDirectory(prefix='maru-v13-') as tmp:
-    root=Path(tmp);lib.DATA=root;lib.DB=root/'old.db';lib.ASSETS=root/'assets';wb.JOBS=root/'jobs';wb.ASSET_DB=lib.DB
+    root=Path(tmp);lib.DATA=root;lib.DB=root/'old.db';lib.ASSETS=root/'assets';wb.JOBS=root/'jobs';wb.ASSET_DB=lib.DB;md.ASSET_DB=lib.DB
     # Reproduce the actual pre-upgrade schema + legacy version history.
     old=dict(id='a'*32,title='Legacy',type='Image',model='FLUX',text_encoders=[],prompt='old',negative_prompt='',memo='',tags=[],favorite=False,reference=None,created_at='2026',updated_at='2026',version=1)
     with sqlite3.connect(lib.DB) as c:

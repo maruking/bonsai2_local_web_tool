@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-24。**Architecture Migration Stage 0〜4実装済み。Stage 5以降は未着手・レビュー後の承認待ち。**
+更新日: 2026-09-24。**Architecture Migration Stage 0〜5実装済み。Stage 6は未着手・追加承認待ち。**
 
 ## 技術構成
 
@@ -10,7 +10,7 @@
 | Backend | Python、標準http.server、Modular Monolith、Feature RegistryとFeature Router |
 | 永続化 | SQLite共有Workbench DB＋別のchats.sqlite3。Feature Repository / Migration台帳 / Asset台帳あり。DB統合なし |
 | 推論 | 既存llama.cpp/Bonsai。必要時Auto Load、既存Auto Unload |
-| Runtime | 抽出した単一Manager。共通lease/永続Job QueueはStage 5の将来案 |
+| Runtime | 共通Runtime Lease / GPU Resource Manager / SQLite永続Job / bounded worker |
 | 公開範囲 | 127.0.0.1のみ。bonsai_local.netはloopback port 80のAlias Bridge |
 
 ## 配置と責務
@@ -81,10 +81,10 @@ Image → Video Promptは画像観察→編集可能Motion Plan→JSON presetに
 ## 残りの段階
 
 - Stage 4完了: Feature Repository、公開Service、Database Service、Migration、Asset台帳、Config ownership。
-- Stage 5: 共通Runtime lease/Job Queue/worker/telemetry。
+- Stage 5完了: 共通Runtime lease/Job Queue/worker/telemetry。
 - Stage 6: 検索provider、別承認のChat DB統合、互換adapter撤去。
 
-Stage 3完了後も、これらには進んでいない。詳細: `architecture-plan.md`、Baseline: `MIGRATION_BASELINE.md`、今回の実装・試験・rollback: `ARCHITECTURE_MIGRATION_STAGE_0_2.md`。
+現在はStage 5まで完了。Stage 6へは進んでいない。詳細: `architecture-plan.md`、Baseline: `MIGRATION_BASELINE.md`、今回の実装・試験・rollback: `ARCHITECTURE_MIGRATION_STAGE_0_2.md`。
 
 ## Stage 3 Frontend contract（2026-09-24）
 
@@ -119,3 +119,14 @@ Frontend controllerには既存DOM生成ロジックを残し、機能を全面�
 Asset公開情報はid/root_id/relative_path/hash/MIME/dimensions/created/source/role/kind/status。絶対path・connectionをDTOに含めない。原本を上書きせず、新しいPreview/Inference input等はderivedとして別IDで保持する。pending/ready/failedとintent journalを持ち、不整合検出はread-only。CharacterのORIGINAL/SYNTHETIC/SHEETはCharacter所有の分類であり技術的kindとは別。
 
 設定はLibrary候補・Image Tools・Downloaderを `config/features/` へ移行済み。utilities.jsonを残して互換readし、新ファイルが優先する。settings.json（Core/Runtime/Chat）、workbench.json、Chat/Prompt/Video presetsは所有者を明示して既存配置を保持する。詳細・負債・検証・rollbackは `ARCHITECTURE_MIGRATION_STAGE_4.md`。
+
+
+## Stage 5 Runtime / Jobs contract（2026-09-24）
+
+Job Service / JobRepository / ToolAdapter / ResourceManagerを共通化。Featureがhandlerとresource descriptorを登録し、中央dispatcherはFeature固有分岐を持たない。CPU 2 / I/O 2 / GPU 1 / queue 64。CPU画像/ZIP/WD14は所有subprocess、Downloaderはstreaming I/O。設定所有者はconfig/services/jobs.json。
+
+jobs/job_events/job_outputsとasset_storage_rootsを共有DBへ明示migrationで追加。JobとAsset ready参照を順序づけ、cancel_requestedとcancelledを区別。再起動でinterrupted、自動再実行なし。Runtime Lease・短いstate lock・別の推論lock、外部llama metrics、15分idleを維持。未知/外部GPU利用や不足は待機し、外部processを停止しない。
+
+05 SYSTEMに独立Jobs/Runtime Feature、ShellにJob数リンク。Studio・Image Tools・Character/Video Analyze・DownloaderはJob投入後に画面移動でき、永続IDで復元する。Chatは同期UX＋内部Lease。旧同期APIは互換入口として維持。中央index.html変更なし。
+
+WDDMのdesktop分類、GPU推定値、cooperative cancel等の実用上の制限と全試験・backup/rollbackは[Stage 5報告](ARCHITECTURE_MIGRATION_STAGE_5.md)を参照。

@@ -1,0 +1,1 @@
+export const createService=api=>({list:status=>api('/api/v1/jobs?limit=100'+(status?'&status='+encodeURIComponent(status):'')),get:id=>api('/api/v1/jobs/'+encodeURIComponent(id)),cancel:id=>api('/api/v1/jobs/'+encodeURIComponent(id)+'/cancel',{}),retry:id=>api('/api/v1/jobs/'+encodeURIComponent(id)+'/retry',{})});

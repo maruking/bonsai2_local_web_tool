@@ -3,7 +3,7 @@ from pathlib import Path
 from contextlib import closing
 import datetime, hashlib, json, re, sqlite3
 from backend.services.database import DatabaseFactory
-APP_VERSION='architecture-stage-4'
+APP_VERSION='architecture-stage-5'
 LEDGER="CREATE TABLE IF NOT EXISTS schema_migrations(owner TEXT NOT NULL,revision TEXT NOT NULL,checksum TEXT NOT NULL,applied_at TEXT NOT NULL,app_version TEXT NOT NULL,PRIMARY KEY(owner,revision))"
 def statements(text):
     pending=''
