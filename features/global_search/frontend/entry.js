@@ -12,5 +12,6 @@ export const {mount,unmount,canLeave,saveDraft}=defineFeature(async context=>{
   }$('notice').textContent='Providerごとの順位です。異なるscoreは比較しません。';
  }catch(e){$('notice').textContent=e.message;}}
  $('search-form').onsubmit=e=>{e.preventDefault();search($('provider').value)};
+ for(const name of await service.providers())$('provider').append(new Option(name,name));
  return {};
 });

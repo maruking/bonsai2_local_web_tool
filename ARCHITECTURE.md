@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-24。**Architecture Migration Stage 0〜6実装済み。Stage 6の受入範囲は完了。実Archive資料での品質評価とVector導入は未実施。**
+更新日: 2026-09-24。**Architecture Migration Stage 0〜6とPhase A-3 Workflow Libraryを実装済み。実Archive資料でのRAG品質評価とVector導入は未実施。**
 
 ## 技術構成
 
@@ -8,7 +8,7 @@
 |---|---|
 | Frontend | HTML / CSS / vanilla JavaScript、native ES Modules、Registry Navigation、hash router。React/Vue/TypeScript/build工程なし |
 | Backend | Python、標準http.server、Modular Monolith、Feature RegistryとFeature Router |
-| 永続化 | SQLite共有Workbench DB（Prompt / Character / Chat / Jobs / Knowledge）。旧chats.sqlite3は読取り専用保管 |
+| 永続化 | SQLite共有Workbench DB（Prompt / Character / Chat / Jobs / Knowledge / Workflow）。旧chats.sqlite3は読取り専用保管 |
 | 推論 | 既存llama.cpp/Bonsai。必要時Auto Load、既存Auto Unload |
 | Runtime | 共通Runtime Lease / GPU Resource Manager / SQLite永続Job / bounded worker |
 | 公開範囲 | 127.0.0.1のみ。bonsai_local.netはloopback port 80のAlias Bridge |
@@ -50,7 +50,7 @@ features/<id>/frontend/         entry.js / service.js / view.html / style.css
 3. Feature内のServiceは `.service` 等の相対importで利用可能。Registryはentryを専用packageとして読み込む。sys.path追加不要。
 4. Backendは再起動で登録。Frontendは同じmetadataからNavigationを生成し、選択Featureのtemplate/CSSとES Moduleを読み込む。
 
-既存Feature: chat / workbench（Vision・WD14含む）/ image_tools / prompt_library / character_manager / video_prompt / media_downloader。
+主要Feature: chat / workbench（Vision・WD14含む）/ image_tools / prompt_library / character_manager / video_prompt / media_downloader / workflow_library。その他、Search / Jobs / Runtime / Knowledgeも独立Feature。
 
 `GET /api/features` は検証結果とmetadata、enabled/disabled/invalid、operationごとのruntime可用性を返す。`config/features.json` に例として `{"video_prompt": false}` を設定すると、そのFeatureのAPIは登録されず404になる。DB・Assetsは削除しない。Bonsai OFFはdisabledを意味しない。Analyzeのruntime_unavailableとCPU閲覧/編集のavailableを区別する。推論要求のAuto Loadは既存どおり。
 
@@ -84,7 +84,7 @@ Image → Video Promptは画像観察→編集可能Motion Plan→JSON presetに
 - Stage 5完了: 共通Runtime lease/Job Queue/worker/telemetry。
 - Stage 6完了: Search Provider、Chat共有DB統合、Archive RAG、不要adapter削除と残存分類。
 
-現在はStage 6まで完了。今回の新業務Feature追加はここで停止。詳細: `architecture-plan.md`、Baseline: `MIGRATION_BASELINE.md`、今回の実装・試験・rollback: `ARCHITECTURE_MIGRATION_STAGE_0_2.md`。
+Stage 6移行後、Phase A-3でWorkflow Libraryを追加。Phase A-4 Model Registryには進んでいない。移行経緯は `architecture-plan.md`、Baselineは `MIGRATION_BASELINE.md`、Workflow運用は [WORKFLOW_LIBRARY.md](WORKFLOW_LIBRARY.md)。
 
 ## Stage 3 Frontend contract（2026-09-24）
 
@@ -141,3 +141,9 @@ WDDMのdesktop分類、GPU推定値、cooperative cancel等の実用上の制限
 Chatは承認済み明示移行で29 chats / 56 messagesの全列・IDをコピーした。通常のRepository接続先は共有DBのみ。旧DBの変更・削除・二重書込みなし。Chat単独rollback手順はStage 6報告を参照。
 
 詳細: [Stage 6実施報告](ARCHITECTURE_MIGRATION_STAGE_6.md)、[Archive運用説明](CHAT_ARCHIVE_RAG.md)。可用な文章embedding構成は見つからず、VectorProvider契約のみ。実際のMarkdown Archiveは検証時点で空。既存Chatと合成資料の試験結果を実Archive品質と混同しない。
+
+## Phase A-3 Workflow Library（2026-09-24）
+
+`features/workflow_library/` がComfyUI Workflow JSONの読取り、UI/API形式Parser、SQLite Repository、背景I/O Job、Search Provider、画面を所有。正本は `C:\Users\maruk\Documents\ComfyUI\user\default\workflows`。原本は読取り専用で、構造化結果と手動メタデータのみ共有DBの `workflows` / `workflow_models` / `workflow_nodes` / `workflow_scan_state` に保存する。Stage 4 Migration Runnerで `workflow_library/001` を適用する。
+
+画面は03 LIBRARYに登録され、DBから先に表示してから必要時に差分scanする。SHA-256で変更検出し、消失ファイルはMISSING、壊れたJSONはファイル単位PARSE_ERRORとして保持。Unique hashによる移動・renameではIDを維持。未知Nodeは記録し、Model参照はファイル名・種別・出典Node・将来のRegistry ID欄を持つ。Prompt/Character IDの関連付けはWorkflow側の手動メタデータで準備し、既存レコードを変更しない。Global SearchへProvider登録し、中央Search Serviceに固有分岐を追加しない。Workflow JSONをRAGへ投入しない。バイナリ/Preview資産を作らないため既存Asset台帳は変更しない。詳細とrollbackは [WORKFLOW_LIBRARY.md](WORKFLOW_LIBRARY.md)。

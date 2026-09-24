@@ -1,5 +1,15 @@
 # Phase A report — 2026-09-23
 
+## Phase A-3 — Workflow Library（2026-09-24、現行状態）
+
+**成功。** 03 LIBRARYに独立Featureを追加し、ComfyUI Workflow正本フォルダーを読取り専用で初回取り込みした。全JSON 180件のうちComfyUI UI Workflow 103件を解析し、別用途の有効なsidecar JSON 77件を除外。WorkflowのParse Error 0、READY 103、MISSING 0。Workflowを含むフォルダー11、Model参照350、LoRA参照93、Custom/Unknown Node種類244、Node実体2832。実ファイルはUI形式103件で、API形式は隔離fixtureで検証した。
+
+DB即時表示後の背景I/O Jobによる差分scan、明示Full Reparse、H3検索6件、特定Modelファイル名検索4件、`minimaxH3`フォルダー配下3件、詳細のModel/Note/Node/Raw表示、Global Searchから詳細への遷移、手動Categoryの一時保存を実画面で確認。QA Categoryは元の空欄へ復元した。NEW/CHANGED/UNCHANGED/MISSING/PARSE_ERROR/rename時ID保持、手動metadataの再解析後保持、検索pagination、壊れたJSONの隔離、cancel時の単一Workflow transaction rollbackは隔離fixtureで検証。Bonsai OFF、Job/LeaseにGPU要求なしで基本操作が動作した。開発中の初回scan失敗Job 1件は履歴に残るが、原因のSQLを修正後7件のJobが成功した。
+
+Phase A-3隔離試験5件、Stage 6回帰12件、Job/Runtime 19件、Frontend Python 4件とNode 7件が通過。元Workflow JSON 180件のSHA-256は開始前backupのmanifestと全件一致（変更0、追加0、欠落0）。開始前の既存DB 21テーブルの全行が移行後も保持され、foreign key violation 0、integrity `ok`。新規packageなし。RAGへのWorkflow JSON投入なし。既存Prompt/Character/Chat/Assetsと原本ファイルは変更していない。新規Job履歴とWorkflow専用テーブルのみ追加。
+
+Schema、Parser・scan方針、Relation、RAGとの分担、既知の制限、運用とrollbackは [WORKFLOW_LIBRARY.md](WORKFLOW_LIBRARY.md)。開始前backup: `C:\Users\maruk\Models\Bonsai-demo\backups\phase-a-3-20260924-193733`。復元基準: Stage 6 commit `7df3ce4`。Phase A-4 Model Registryには進んでいない。
+
 ## Architecture Migration Stage 5 — 2026-09-24
 
 SQLite永続Jobと共通Runtime Lease、bounded worker、GPU admission、Cancel/Recovery、Asset output、Jobs/Runtime UIを実装。新packageなし。Stage 6未着手。

@@ -1,0 +1,23 @@
+{
+  "id": "workflow_library",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Workflow Library",
+  "section": "library",
+  "order": 40,
+  "page_route": "/workflows",
+  "frontend": {
+    "entry": "features/workflow_library/frontend/entry.js",
+    "template": "features/workflow_library/frontend/view.html",
+    "style": ["features/workflow_library/frontend/style.css"],
+    "mode": "esm"
+  },
+  "api_prefix": "/api/workflow_library",
+  "backend_entry": "features/workflow_library/backend.py",
+  "vram": "none",
+  "operations": {"browse": {"vram": "none"}, "scan": {"vram": "none"}, "edit": {"vram": "none"}},
+  "provides": ["workflow_library"],
+  "requires": [],
+  "optional": ["prompt_library", "character_manager"],
+  "default_enabled": true
+}
