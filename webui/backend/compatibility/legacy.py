@@ -1,5 +1,5 @@
 """Owner: backend migration. Reason: retain feature implementations and data layouts.
-Removal: Stage 4 (feature services/repositories); worker wiring in Stage 5.
+Stage 6 audit: KEEP TEMPORARILY; existing feature algorithms and synchronous API compatibility still use this facade.
 Only this adapter imports legacy implementations for the new composition root.
 """
 from dataclasses import dataclass

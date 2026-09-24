@@ -1,4 +1,4 @@
-"""Owner: image_tools. Legacy service adapter; remove facade in Stage 4.
+"""Owner: image_tools. Stage 6: KEEP TEMPORARILY owner service adapter; see compatibility audit.
 Router contains only request mapping and service calls.
 """
 from backend.core.routing import Route

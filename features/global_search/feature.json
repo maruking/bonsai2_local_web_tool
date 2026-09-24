@@ -1,0 +1,31 @@
+{
+  "id": "global_search",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Global Search",
+  "section": "system",
+  "order": 70,
+  "page_route": "/search",
+  "frontend": {
+    "entry": "features/global_search/frontend/entry.js",
+    "template": "features/global_search/frontend/view.html",
+    "style": [
+      "features/global_search/frontend/style.css"
+    ],
+    "mode": "esm"
+  },
+  "api_prefix": "/api/global_search",
+  "backend_entry": "features/global_search/backend.py",
+  "vram": "none",
+  "operations": {
+    "browse": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "global_search"
+  ],
+  "requires": [],
+  "optional": [],
+  "default_enabled": true
+}

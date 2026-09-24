@@ -6,9 +6,8 @@ from backend.services.migrations import MigrationRunner,discover
 from backend.services.database import DatabaseFactory
 from backend.services.storage import storage
 
-def runners(shared=None,chat=None):
-    return [MigrationRunner(DatabaseFactory(shared or storage.root('shared_data')/'maru_workbench.db'),discover(PROJECT,shared=True,database='shared')),
-            MigrationRunner(DatabaseFactory(chat or storage.root('project_data')/'chats.sqlite3'),discover(PROJECT,database='chat'))]
+def runners(shared=None):
+    return [MigrationRunner(DatabaseFactory(shared or storage.root('shared_data')/'maru_workbench.db'),discover(PROJECT,shared=True,database='shared'))]
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--apply',action='store_true');parser.add_argument('--plan',action='store_true');args=parser.parse_args()
     stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')

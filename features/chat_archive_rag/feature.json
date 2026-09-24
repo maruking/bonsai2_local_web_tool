@@ -1,0 +1,38 @@
+{
+  "id": "chat_archive_rag",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Chat Archive RAG",
+  "section": "ai",
+  "order": 30,
+  "page_route": "/knowledge",
+  "frontend": {
+    "entry": "features/chat_archive_rag/frontend/entry.js",
+    "template": "features/chat_archive_rag/frontend/view.html",
+    "style": [
+      "features/chat_archive_rag/frontend/style.css"
+    ],
+    "mode": "esm"
+  },
+  "api_prefix": "/api/chat_archive_rag",
+  "backend_entry": "features/chat_archive_rag/backend.py",
+  "vram": "conditional",
+  "operations": {
+    "browse": {
+      "vram": "none"
+    },
+    "index": {
+      "vram": "none"
+    },
+    "ask": {
+      "vram": "required",
+      "runtime": "bonsai"
+    }
+  },
+  "provides": [
+    "chat_archive_rag"
+  ],
+  "requires": [],
+  "optional": [],
+  "default_enabled": true
+}

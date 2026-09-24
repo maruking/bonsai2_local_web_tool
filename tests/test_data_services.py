@@ -52,12 +52,12 @@ class DataTests(unittest.TestCase):
         self.assertEqual(characters.resolve_character(c['id'])['character_id'],c['id'])
         self.assertEqual(len(cm.list_characters(limit=1,query='fixture')),1)
         self.assertEqual(cm.list_characters(offset=1),[])
-    def test_chat_is_separate_with_fk(self):
+    def test_chat_schema_available_in_shared_and_isolated_with_fk(self):
         db=DatabaseFactory(self.root/'chat.db');migrate(db.path,chat=True);repo=ChatRepository(db.connect)
         repo.create('chat','general');repo.save_message('chat','user','hello')
         self.assertEqual(repo.get_chat('chat')['messages'][0]['content'],'hello')
         with self.assertRaises(sqlite3.IntegrityError):repo.save_message('missing','user','bad')
-        with self.db.connect() as con:self.assertIsNone(con.execute("SELECT name FROM sqlite_master WHERE name='chats'").fetchone())
+        with self.db.connect() as con:self.assertIsNotNone(con.execute("SELECT name FROM sqlite_master WHERE name='chats'").fetchone())
     def test_asset_register_copy_immutable_and_pagination(self):
         original=self.assets.store_asset(b'original','prompt_assets','.txt')
         derived=self.assets.copy_asset(original['id'],'prompt_assets',role='preview',kind='derived')

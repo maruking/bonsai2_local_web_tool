@@ -14,6 +14,6 @@ def reference_job(character_id,reference_id):
     import character_manager
     return character_manager.reference_job(character_id,reference_id)
 
-def list_characters(limit=-1,offset=0,query=""):
+def list_characters(limit=50,offset=0,query=""):
     import character_manager
     return character_manager.list_characters(limit,offset,query)

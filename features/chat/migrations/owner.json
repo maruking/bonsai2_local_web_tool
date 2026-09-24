@@ -1,1 +1,1 @@
-{"database":"chat"}
+{"database": ["chat", "shared"]}

@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='maru-character-') as directory:
     assert (lib.ASSETS/record['reference']).is_file()
     c=cm.save_character(dict(id=cid,name='Princess A Renamed',description='QA sample',tags=[],notes=''))
     assert c['references'][0]['asset'].startswith(cid+'/') and c['name']=='Princess A Renamed'
-    with lib.connect() as db:
+    with lib.DatabaseFactory(lib.DB).connect() as db:
         aid='b'*32
         candidates=[dict(category='HAIR',name='Hair Color',value='pink',confidence=.99,source='ORIGINAL')]
         db.execute('INSERT INTO character_analyses VALUES(?,?,?,?,?,?)',(aid,cid,front,json.dumps(candidates),'{}','now'))

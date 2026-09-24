@@ -15,6 +15,8 @@ class JobContext:
     def __init__(self,service,job):self.service=service;self.job=job;self.id=job['id'];self._last_check=0
     def check(self):
         if self.service.stopping.is_set():raise JobInterrupted('Workbench shutdown; no automatic retry')
+        with self.service.cancel_guard:
+            if self.id in self.service.cancel_signals:raise JobCancelled('Worker acknowledged cancellation')
         if time.monotonic()-self._last_check>.1:
             self._last_check=time.monotonic()
             if self.service.repository.get(self.id)['cancel_requested']:raise JobCancelled('Worker acknowledged cancellation')
@@ -28,6 +30,7 @@ class JobService:
         self.repository=JobRepository(database,config['event_limit_per_job']);self.resources=resources;self.config=config;self.assets=assets
         self.operations={};self.stopping=threading.Event();self.owner=json.dumps({'pid':os.getpid(),'started_at':time.time(),'incarnation':uuid.uuid4().hex})
         self.pools={lane:ThreadPoolExecutor(max_workers=config[lane+'_workers'],thread_name_prefix='maru-'+lane) for lane in ('cpu','io','gpu')}
+        self.cancel_signals=set();self.cancel_guard=threading.Lock()
         self.futures={};self.guard=threading.Lock();self.thread=None;self.instance_file=None
     def register(self,feature,operation,handler,*,describe=None,prepare=None,snapshot=None,safe_retry=False):
         key=(feature,operation)
@@ -53,7 +56,15 @@ class JobService:
         job=self.repository.get(ident,True)
         if asset_id not in {o['asset_id'] for o in job['outputs']}:raise ValueError('Asset is not linked to this Job')
         return self.assets.file_path(asset_id)
-    def cancel(self,ident):self.repository.cancel(ident);return self.get(ident)
+    def cancel(self,ident):
+        # Signal before the durable write: an index transaction can hold SQLite's
+        # writer lock while its checkpoints need to observe this cancellation.
+        with self.cancel_guard:self.cancel_signals.add(ident)
+        try:
+            self.repository.cancel(ident)
+            return self.get(ident)
+        finally:
+            with self.cancel_guard:self.cancel_signals.discard(ident)
     def retry(self,ident):
         job=self.repository.get(ident);spec=self.operations.get((job['feature_id'],job['operation_id']))
         if job['status'] not in TERMINAL or not spec or not spec.safe_retry:raise ValueError('Manual retry not safe for this operation')

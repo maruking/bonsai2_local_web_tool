@@ -20,8 +20,8 @@ class ChatService:
             raise ValueError('Unknown preset')
         return self.repository.create(str(uuid.uuid4()), preset)
 
-    def list(self):
-        return self.repository.list()
+    def list(self,limit=50,offset=0):
+        return self.repository.list(limit,offset)
 
     def get(self, ident):
         return self.repository.get_chat(ident)

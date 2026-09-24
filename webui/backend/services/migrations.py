@@ -3,7 +3,7 @@ from pathlib import Path
 from contextlib import closing
 import datetime, hashlib, json, re, sqlite3
 from backend.services.database import DatabaseFactory
-APP_VERSION='architecture-stage-5'
+APP_VERSION='architecture-stage-6'
 LEDGER="CREATE TABLE IF NOT EXISTS schema_migrations(owner TEXT NOT NULL,revision TEXT NOT NULL,checksum TEXT NOT NULL,applied_at TEXT NOT NULL,app_version TEXT NOT NULL,PRIMARY KEY(owner,revision))"
 def statements(text):
     pending=''
@@ -18,7 +18,7 @@ def discover(project, owners=None, shared=False, database=None):
         owner=path.parent.parent.name
         config=path.parent/'owner.json'
         scope=json.loads(config.read_text(encoding='utf-8')).get('database','shared') if config.exists() else 'shared'
-        if (owners is None or owner in owners) and (database is None or database==scope):found.append((owner,path.stem,path))
+        if (owners is None or owner in owners) and (database is None or database in (scope if isinstance(scope,list) else [scope])):found.append((owner,path.stem,path))
     if shared:
         for path in sorted((Path(project)/'webui/backend/migrations').glob('*/*.sql')):
             if owners is None or path.parent.name in owners:found.append((path.parent.name,path.stem,path))

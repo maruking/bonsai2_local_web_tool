@@ -64,7 +64,7 @@ def all_for(cid):
     c['counts']=dict(Counter(x['type'] for x in c['references']))
     c['dataset_count']=sum(x['dataset_include'] for x in c['references'])+len(c['dataset_items'])
     return c
-def list_characters(limit=-1, offset=0, query=""):
+def list_characters(limit=50, offset=0, query=""):
     with repository().session() as db:
         ids=[r[0] for r in db.list_ids(limit, offset, query)]
     return [all_for(cid) for cid in ids]
@@ -294,7 +294,7 @@ def asset(path):
     if file.is_file():return file.read_bytes(),{'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp'}[file.suffix[1:]]
 def action(body,manager):
     op=body.get('action')
-    if op=='list':return {'characters':list_characters()}
+    if op=='list':return {'characters':list_characters(body.get('limit',50),body.get('offset',0),body.get('query',''))}
     if op=='get':return all_for(body.get('id'))
     if op=='save':return save_character(body.get('record',{}))
     if op=='attribute':return attribute(body)

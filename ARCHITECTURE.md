@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-24。**Architecture Migration Stage 0〜5実装済み。Stage 6は未着手・追加承認待ち。**
+更新日: 2026-09-24。**Architecture Migration Stage 0〜6実装済み。Stage 6の受入範囲は完了。実Archive資料での品質評価とVector導入は未実施。**
 
 ## 技術構成
 
@@ -8,7 +8,7 @@
 |---|---|
 | Frontend | HTML / CSS / vanilla JavaScript、native ES Modules、Registry Navigation、hash router。React/Vue/TypeScript/build工程なし |
 | Backend | Python、標準http.server、Modular Monolith、Feature RegistryとFeature Router |
-| 永続化 | SQLite共有Workbench DB＋別のchats.sqlite3。Feature Repository / Migration台帳 / Asset台帳あり。DB統合なし |
+| 永続化 | SQLite共有Workbench DB（Prompt / Character / Chat / Jobs / Knowledge）。旧chats.sqlite3は読取り専用保管 |
 | 推論 | 既存llama.cpp/Bonsai。必要時Auto Load、既存Auto Unload |
 | Runtime | 共通Runtime Lease / GPU Resource Manager / SQLite永続Job / bounded worker |
 | 公開範囲 | 127.0.0.1のみ。bonsai_local.netはloopback port 80のAlias Bridge |
@@ -70,7 +70,7 @@ Stage 4でCharacter→Prompt/Workbench、Video→Character/Prompt/Workbench、Pr
 
 Aliasは `backend/transport/alias.py`、起動はbootstrapに移動。`http://bonsai_local.net/` と `http://127.0.0.1:8765/` を実確認。hostsはユーザーが設定済みで、今回変更していない。
 
-Prompt/Characterは `C:\Users\maruk\Models\Bonsai-demo\data\maru_workbench.db`、会話はprojectの `data/chats.sqlite3`。Character画像はshared data/characters、Prompt画像はshared data/prompt_assets。既存管理画像・元レコード・既存テーブルを維持。Stage 4では新規台帳のみ追加し、既存schemaを検査してbaseline登録。Chat統合はStage 6。
+Prompt/Characterは `C:\Users\maruk\Models\Bonsai-demo\data\maru_workbench.db`、会話も同じ共有DB。projectの `data/chats.sqlite3` は通常runtimeから使わない読取り専用アーカイブ。Character画像はshared data/characters、Prompt画像はshared data/prompt_assets。既存管理画像・元レコード・既存テーブルを維持。Stage 4では新規台帳のみ追加し、既存schemaを検査してbaseline登録。Chat統合はStage 6で明示適用済み。
 
 ## Phase A / A-2の業務機能
 
@@ -82,9 +82,9 @@ Image → Video Promptは画像観察→編集可能Motion Plan→JSON presetに
 
 - Stage 4完了: Feature Repository、公開Service、Database Service、Migration、Asset台帳、Config ownership。
 - Stage 5完了: 共通Runtime lease/Job Queue/worker/telemetry。
-- Stage 6: 検索provider、別承認のChat DB統合、互換adapter撤去。
+- Stage 6完了: Search Provider、Chat共有DB統合、Archive RAG、不要adapter削除と残存分類。
 
-現在はStage 5まで完了。Stage 6へは進んでいない。詳細: `architecture-plan.md`、Baseline: `MIGRATION_BASELINE.md`、今回の実装・試験・rollback: `ARCHITECTURE_MIGRATION_STAGE_0_2.md`。
+現在はStage 6まで完了。今回の新業務Feature追加はここで停止。詳細: `architecture-plan.md`、Baseline: `MIGRATION_BASELINE.md`、今回の実装・試験・rollback: `ARCHITECTURE_MIGRATION_STAGE_0_2.md`。
 
 ## Stage 3 Frontend contract（2026-09-24）
 
@@ -105,7 +105,7 @@ Frontend controllerには既存DOM生成ロジックを残し、機能を全面�
 
 `Router → owner Service → owner Repository → DatabaseFactory`。DatabaseFactoryはforeign_keys=ON、busy_timeout=20000、sqlite3.Row、明示transactionとbackupを統一。Promptは版数確認・保存・履歴追加を単一transactionで実施。画像処理・推論・networkはtransaction外。
 
-新規FeatureのSQLは `features/<id>/migrations/001.sql` 等へ置く。scopeは既定shared、別DBは `migrations/owner.json` のdatabaseで宣言（Chatはchat）。中央Runnerは自動発見し、適用済checksum変更を拒否。起動は診断のみ。
+新規FeatureのSQLは `features/<id>/migrations/001.sql` 等へ置く。scopeは既定shared、別DBは `migrations/owner.json` のdatabaseで宣言（Chatは歴史的fixture用chatと現行sharedの両方を宣言）。中央Runnerは自動発見し、適用済checksum変更を拒否。起動は診断のみ。
 
 ```powershell
 .venv/Scripts/python.exe -X utf8 scripts/migrate_data.py --plan
@@ -130,3 +130,14 @@ jobs/job_events/job_outputsとasset_storage_rootsを共有DBへ明示migration�
 05 SYSTEMに独立Jobs/Runtime Feature、ShellにJob数リンク。Studio・Image Tools・Character/Video Analyze・DownloaderはJob投入後に画面移動でき、永続IDで復元する。Chatは同期UX＋内部Lease。旧同期APIは互換入口として維持。中央index.html変更なし。
 
 WDDMのdesktop分類、GPU推定値、cooperative cancel等の実用上の制限と全試験・backup/rollbackは[Stage 5報告](ARCHITECTURE_MIGRATION_STAGE_5.md)を参照。
+
+
+## Stage 6 Search / Knowledge contract（2026-09-24）
+
+`SearchService → Feature登録Provider → owner Repository`。Query / filters / limit / offset / Result DTOを共有し、Provider別の順位を保持する。substringのscoreはnull、FTS5はbm25。異なるProviderの数値を加算しない。Global Searchは独立Featureで、中央Shellに固有DOMを追加しない。Prompt / Character / Chat一覧は既定50件、横断検索は25件・最大50件。
+
+`features/chat_archive_rag/` がMarkdown読取り・chunking・Source repository・RAG service・frontendを所有。原本は読取りのみ。knowledge_sources / knowledge_chunks / knowledge_fts / knowledge_index_stateは共有DB。FTS5 unicode61と日本語部分一致fallback。Refresh/RebuildはI/O Job、Ask Archiveは共通GPU Jobと既存Runtime Lease。推論は127.0.0.1のBonsaiのみ。実行時config snapshot、Source単位transaction、取消checkpoint、回答時点の引用snapshotを保持する。
+
+Chatは承認済み明示移行で29 chats / 56 messagesの全列・IDをコピーした。通常のRepository接続先は共有DBのみ。旧DBの変更・削除・二重書込みなし。Chat単独rollback手順はStage 6報告を参照。
+
+詳細: [Stage 6実施報告](ARCHITECTURE_MIGRATION_STAGE_6.md)、[Archive運用説明](CHAT_ARCHIVE_RAG.md)。可用な文章embedding構成は見つからず、VectorProvider契約のみ。実際のMarkdown Archiveは検証時点で空。既存Chatと合成資料の試験結果を実Archive品質と混同しない。

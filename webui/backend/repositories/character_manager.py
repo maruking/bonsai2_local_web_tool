@@ -26,8 +26,8 @@ class Session:
     def dataset_items(self, params=()):
         return self._con.execute('SELECT * FROM character_dataset_items WHERE character_id=?', params)
 
-    def list_ids(self, limit=-1, offset=0, query=""):
-        return self._con.execute('SELECT id FROM characters WHERE instr(lower(name),lower(?))>0 ORDER BY updated_at DESC LIMIT ? OFFSET ?', (query,limit,offset))
+    def list_ids(self, limit=50, offset=0, query=""):
+        return self._con.execute("SELECT id FROM characters WHERE instr(lower(name||' '||tags||' '||notes||' '||description||' '||COALESCE((SELECT group_concat(name||' '||value,' ') FROM character_attributes WHERE character_id=characters.id),'')),lower(?))>0 ORDER BY updated_at DESC,id LIMIT ? OFFSET ?", (query,min(200,max(1,int(limit))),max(0,int(offset))))
 
     def reference_owner(self, params=()):
         return self._con.execute('SELECT character_id FROM character_references WHERE id=?', params)

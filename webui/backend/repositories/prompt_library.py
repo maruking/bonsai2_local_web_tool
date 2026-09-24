@@ -17,6 +17,23 @@ class Session:
     def list_prompts(self, limit=-1, offset=0, prompt_type=None):
         return self._con.execute('SELECT * FROM prompts WHERE (? IS NULL OR type=?) ORDER BY favorite DESC,updated_at DESC LIMIT ? OFFSET ?', (prompt_type,prompt_type,limit,offset))
 
+    def search(self,b):
+        where=[];args=[]
+        text="title||' '||prompt||' '||negative_prompt||' '||tags||' '||model||' '||model_type||' '||text_encoders||' '||memo||' '||analysis"
+        if b.get('query'):where.append('instr(lower('+text+'),lower(?))>0');args.append(str(b['query'])[:2000])
+        for key in ('type','model'):
+            if b.get(key):where.append(key+'=?');args.append(b[key])
+        for key,column in [('tag','tags'),('text_encoder','text_encoders')]:
+            if b.get(key):where.append('EXISTS(SELECT 1 FROM json_each('+column+') WHERE value=?)');args.append(b[key])
+        limit=min(200,max(1,int(b.get('limit',50))));offset=max(0,int(b.get('offset',0)))
+        rows=self._con.execute('SELECT * FROM prompts'+(' WHERE '+' AND '.join(where) if where else '')+' ORDER BY favorite DESC,updated_at DESC,id LIMIT ? OFFSET ?',(*args,limit+1,offset)).fetchall()
+        suggestions={'models':[r[0] for r in self._con.execute("SELECT DISTINCT model FROM prompts WHERE model!='' ORDER BY model LIMIT 200")]}
+        for key,column in [('tags','tags'),('text_encoders','text_encoders')]:suggestions[key]=[r[0] for r in self._con.execute('SELECT DISTINCT value FROM prompts,json_each('+column+') ORDER BY value LIMIT 200')]
+        return rows[:limit],suggestions,offset+limit if len(rows)>limit else None
+
+    def duplicate_ids(self,prompt,source_hash):
+        return [r[0] for r in self._con.execute("SELECT id FROM prompts WHERE prompt=? AND json_extract(metadata,'$.source_sha256')=? ORDER BY id",(prompt,source_hash))]
+
     def versions_ascending(self, params=()):
         return self._con.execute('SELECT record FROM prompt_versions WHERE id=? ORDER BY version', params)
 

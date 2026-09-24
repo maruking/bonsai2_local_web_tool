@@ -1,0 +1,20 @@
+{
+  "folders": [
+    {
+      "id": "default",
+      "path": "C:\\Users\\maruk\\Documents\\ai_doc",
+      "collection": "Default"
+    }
+  ],
+  "include_internal_chat": true,
+  "max_file_bytes": 2097152,
+  "chunk_target_chars": 1800,
+  "max_sources": 20000,
+  "top_k": 6,
+  "max_per_source": 2,
+  "max_context_characters": 5000,
+  "max_context_token_estimate": 3500,
+  "answer_tokens": 512,
+  "embedding_status": "unavailable: no local text embedding model found",
+  "auto_refresh_on_open": true
+}

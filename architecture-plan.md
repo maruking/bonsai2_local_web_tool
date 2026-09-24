@@ -734,3 +734,16 @@ Stage 5は開始可能。ただし今回の実装作業はStage 4で停止する
 
 承認済みStage 5を完了。永続Job、bounded CPU/I/O/GPU worker、Runtime Lease、保守的GPU admission、Cancel/Recovery、Asset finalize、summary telemetryを実装した。Jobs/Runtimeのmanifest/ES Modulesを追加し、中央index.htmlの変更はない。
 実Workbenchの停止/再起動、外部llama idle延長と解放、実Chat/Vision/WD14、ブラウザー移動・再読込復元、既存545ファイル/全業務行の保持を確認。詳細と制限はARCHITECTURE_MIGRATION_STAGE_5.md。Stage 6は追加承認前に開始しない。
+
+
+## Architecture Migration Stage 6 — 2026-09-24（最新状態）
+
+Stage 0〜5承認後、Stage 6を実装・検証。これ以前の「未着手」「Chat別DB」は各時点の履歴であり、現在の状態はこの節とARCHITECTURE.mdが優先する。
+
+Search ProviderとGlobal Search、Prompt/Character/Chatのbounded SQL・pagination、Chat共有DB統合、Markdown ArchiveのSource/Chunk/FTS5/差分Index、Bonsai引用付き回答、Job/Lease連携を実装した。旧Chat 29件・56 messagesを全列/ID/順序を保ちコピーし、新規QA会話は共有DBだけに保存する。旧DBはread-onlyで残す。
+
+指定先 C:\Users\maruk\Documents\ai_doc は空。30件の内部Chatと別フォルダーの合成Markdownで基盤を検証した。実資料での検索品質は未評価。文章embeddingは未構成、追加package/model/vector DBなし。
+
+12件のStage 6隔離試験、既存Job 19・Data 17・Registry 11・Frontend Python 4 / Node 7・Video 6、Character/Library/Utilities/Downloader模擬試験、実Bonsai RAG/Chat/Vision/WD14、全11画面の表示を確認。既存業務行・755データファイルを保持し、FK違反0。詳細な制限・互換adapter分類・独立Chat rollbackはARCHITECTURE_MIGRATION_STAGE_6.md。
+
+Stage 0〜6の承認範囲は完了。LegacyServiceの業務実装移設、巨大データの索引性能、実Archive品質評価、ローカルVectorは残る保守課題。Workflow Library / Model Registry / ComfyUI Workflow Analyzer / Generation QA / Multi Captionには進んでいない。

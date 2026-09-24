@@ -51,10 +51,22 @@ class ChatRepository:
             con.execute('INSERT INTO chats(id,title,preset) VALUES(?,?,?)', (chat_id, '新しい会話', preset))
         return {'id': chat_id, 'title': '新しい会話', 'preset': preset}
 
-    def list(self, limit=-1, offset=0):
+    def list(self, limit=50, offset=0):
         with self.connect() as con:
-            return [dict(r) for r in con.execute('SELECT * FROM chats ORDER BY updated_at DESC, rowid DESC LIMIT ? OFFSET ?', (limit, offset))]
+            return [dict(r) for r in con.execute('SELECT * FROM chats ORDER BY updated_at DESC, rowid DESC LIMIT ? OFFSET ?', (min(200,max(1,int(limit))), max(0,int(offset))))]
 
     def update_preset(self, chat_id, preset_id):
         with self.connect() as con:
             con.execute('UPDATE chats SET preset=? WHERE id=?', (preset_id, chat_id))
+
+    def index_page(self,limit=50,offset=0):
+        with self.connect() as con:
+            chats=[dict(r) for r in con.execute('SELECT * FROM chats ORDER BY id LIMIT ? OFFSET ?',(min(50,limit),offset))]
+            for c in chats:
+                pieces=[];size=0
+                for m in con.execute('SELECT role,content FROM messages WHERE chat_id=? ORDER BY id',(c['id'],)):
+                    size+=len(m['content'])
+                    if size>2000000:raise ValueError('Internal Chat exceeds index source size limit')
+                    pieces.append('## '+m['role'].title()+'\n'+m['content'])
+                c['text']='\n\n'.join(pieces)
+            return chats

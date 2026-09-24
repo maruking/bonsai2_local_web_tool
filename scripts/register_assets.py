@@ -5,20 +5,36 @@ PROJECT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(PROJECT/'webui
 from backend.services.assets import AssetService
 from backend.public import prompts,characters,workbench
 
+def prompt_records():
+    offset=0
+    while True:
+        page=prompts.search_prompts({'limit':200,'offset':offset})
+        yield from page['records']
+        if page.get('next_offset') is None:return
+        offset=page['next_offset']
+
+def character_records():
+    offset=0
+    while True:
+        records=characters.list_characters(limit=200,offset=offset)
+        yield from records
+        if len(records)<200:return
+        offset+=len(records)
+
 def referenced_paths():
     used=set()
-    for record in prompts.search_prompts()['records']:
+    for record in prompt_records():
         for version in [record,*prompts.get_versions(record['id'])]:
             if version.get('reference'):used.add(('prompt_assets',version['reference']))
             used.update(('prompt_assets',a['path']) for a in version.get('assets',[]))
-    for character in characters.list_characters():
+    for character in character_records():
         used.update(('characters',r['asset']) for r in character['references'])
         used.update(('characters',r['asset']) for r in character['dataset_items'] if r['asset'])
     return used
 
 def legacy_plan(service):
     entries=[];roles={}
-    for record in prompts.search_prompts()['records']:
+    for record in prompt_records():
         for version in [record,*prompts.get_versions(record['id'])]:
             if version.get('reference'):roles[version['reference']]='reference_image'
             for asset in version.get('assets',[]):roles[asset['path']]=asset['role']

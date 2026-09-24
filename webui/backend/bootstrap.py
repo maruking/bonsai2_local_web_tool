@@ -29,6 +29,7 @@ class Application:
     chat: ChatService
     jobs: object = None
     resources: object = None
+    search: object = None
     routes: RouteTable = field(default_factory=RouteTable)
     shutdown_token: str = field(default_factory=lambda: secrets.token_urlsafe(32))
     _legacy: dict = field(default_factory=dict)
@@ -69,8 +70,10 @@ def build_application(*, runtime=None, registry=None, initialize=True):
     if initialize:
         from backend.services.migrations import MigrationRunner, discover
         from backend.services.storage import storage
-        MigrationRunner(DatabaseFactory(settings.DB), discover(settings.PROJECT, database='chat')).require_current()
         MigrationRunner(DatabaseFactory(storage.root('shared_data')/'maru_workbench.db'), discover(settings.PROJECT, shared=True, database='shared')).require_current()
+        if settings.LEGACY_CHAT_DB.exists():
+            with DatabaseFactory(settings.DB).connect() as con:
+                if not con.execute("SELECT 1 FROM chat_import_state WHERE id='legacy_chat'").fetchone():raise RuntimeError('Explicit Chat integration required: scripts/integrate_chat.py --apply')
         repository.initialize()
     chat = ChatService(repository, runtime, settings.config, settings.presets,
         lambda: json.loads((settings.PROJECT / 'config/tower-schema.json').read_text(encoding='utf-8')))
@@ -86,7 +89,8 @@ def build_application(*, runtime=None, registry=None, initialize=True):
     if isinstance(runtime,Manager):runtime.resources=resources
     database=DatabaseFactory(storage.root('shared_data')/'maru_workbench.db')
     jobs=JobService(database,resources,config,AssetService(database) if initialize else None)
-    context = Application(runtime, registry, dependencies, chat,jobs,resources)
+    from backend.services.search import SearchService
+    context = Application(runtime, registry, dependencies, chat,jobs,resources,SearchService())
     context.routes.register('core', system_routes(context))
     registry.register(context, context.routes)
     context.routes.freeze()

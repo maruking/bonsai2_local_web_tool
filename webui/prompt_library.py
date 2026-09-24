@@ -29,9 +29,6 @@ FIELDS=('title','type','model','text_encoders','prompt','negative_prompt','memo'
 EXTRA={'model_type':'','analysis':'','metadata':{},'assets':[]}
 JSON_FIELDS=('tags','text_encoders','metadata','assets')
 ASSET_NAME=r'[a-f0-9]{32}\.(?:png|jpg|jpeg|webp|json|txt|mp4|webm|mov)'
-def connect():
-    return DatabaseFactory(DB).connect()
-
 def init():
     ASSETS.mkdir(parents=True,exist_ok=True)
     from backend.services.migrations import MigrationRunner, discover
@@ -91,20 +88,18 @@ def save(body):
         r['updated_at']=now;write(con,r)
     return r
 def search(body):
-    # Parameter binding + literal substring search; all user-visible fields are included.
-    with repository().session() as con:rows=[decode(r) for r in con.list_prompts()]
-    q=str(body.get('query','')).casefold()
-    result=[]
-    for r in rows:
-        if q and q not in '\n'.join(str(r[k]) for k in (*FIELDS,'model_type','analysis') if k not in ('reference','favorite')).casefold():continue
-        if any(body.get(k) and body[k]!=r[k] for k in ('type','model')):continue
-        if body.get('tag') and body['tag'] not in r['tags']:continue
-        if body.get('text_encoder') and body['text_encoder'] not in r['text_encoders']:continue
-        result.append(r)
-    offset=max(0,int(body.get('offset',0)));limit=int(body.get('limit',-1))
-    result=result[offset:] if limit<0 else result[offset:offset+limit]
-    return {'records':result,'suggestions':{'models':sorted({r['model'] for r in rows if r['model']}),
-        'tags':sorted({t for r in rows for t in r['tags']}),'text_encoders':sorted({t for r in rows for t in r['text_encoders']})}}
+    with repository().session() as con:rows,suggestions,next_offset=con.search(body)
+    return {'records':[decode(r) for r in rows],'suggestions':suggestions,'next_offset':next_offset}
+
+def all_records():
+    # Explicit export/maintenance only. Interactive search is always bounded SQL.
+    offset=0
+    while True:
+        page=search({'limit':200,'offset':offset})
+        yield from page['records']
+        if page['next_offset'] is None:break
+        offset=page['next_offset']
+
 def reference(body):
     raw=uploads.decode_base64(body.get('data',''),8*1024**2)
     preview=uploads.preview(raw,uploads.UploadPolicy(8*1024**2,20_000_000))
@@ -112,7 +107,7 @@ def reference(body):
     return {'reference':asset['relative_path'],'url':'/api/library/asset/'+asset['relative_path']}
 
 def export(body):
-    records=search({})['records'];ids=body.get('ids')
+    records=list(all_records());ids=body.get('ids')
     if ids is not None:
         if not isinstance(ids,list):raise ValueError('ids must be an array')
         records=[r for r in records if r['id'] in ids]
@@ -199,7 +194,7 @@ def studio(body,commit=False):
     if not commit:return {'record':draft,'preview':job.get('preview')}
     edited=body.get('record',{});draft.update({k:v for k,v in edited.items() if k in (*FIELDS,'model_type','analysis')})
     if not draft.get('title'):draft['title']=(labels[target]+' - '+job['name'])[:200]
-    matches=[r['id'] for r in search({})['records'] if r['prompt']==draft['prompt'] and r['metadata'].get('source_sha256')==job['sha256']]
+    with repository().session() as repo:matches=repo.duplicate_ids(draft['prompt'],job['sha256'])
     if matches and not body.get('allow_duplicate'):return {'possible_duplicate':matches}
     draft['metadata']['wd14_selected_tags']=draft['tags']
     import prompt_assets
