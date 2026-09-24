@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-24。**Architecture Migration Stage 0〜3実装済み。Stage 4以降は未着手・レビュー後の承認待ち。**
+更新日: 2026-09-24。**Architecture Migration Stage 0〜4実装済み。Stage 5以降は未着手・レビュー後の承認待ち。**
 
 ## 技術構成
 
@@ -8,7 +8,7 @@
 |---|---|
 | Frontend | HTML / CSS / vanilla JavaScript、native ES Modules、Registry Navigation、hash router。React/Vue/TypeScript/build工程なし |
 | Backend | Python、標準http.server、Modular Monolith、Feature RegistryとFeature Router |
-| 永続化 | SQLite共有Workbench DB＋既存chats.sqlite3。今回schema変更・DB統合なし |
+| 永続化 | SQLite共有Workbench DB＋別のchats.sqlite3。Feature Repository / Migration台帳 / Asset台帳あり。DB統合なし |
 | 推論 | 既存llama.cpp/Bonsai。必要時Auto Load、既存Auto Unload |
 | Runtime | 抽出した単一Manager。共通lease/永続Job QueueはStage 5の将来案 |
 | 公開範囲 | 127.0.0.1のみ。bonsai_local.netはloopback port 80のAlias Bridge |
@@ -20,14 +20,18 @@ webui/app.py                     既存launcher互換の5行の入口
 webui/backend/bootstrap.py       組立てとserver起動/終了
 webui/backend/core/              Config、Registry、Route契約、Core routes
 webui/backend/transport/         HTTP policy / JSON / body上限 / Range / Alias
-webui/backend/services/          Chat、既存Runtime、DB factory、静的ファイル
-webui/backend/repositories/      Chat SQL（既存DB）
+webui/backend/services/          Chat、既存Runtime、DB / Migration / Asset / Storage / Upload / Config / 静的ファイル
+webui/backend/repositories/      Prompt / Character / Chat / Asset SQL（owner別）
 webui/backend/adapters/          Windows process / GPU / metrics
 webui/backend/compatibility/     LegacyService / 依存注入 / benchmark Monitor
 features/<id>/feature.json       Feature metadata
 features/<id>/backend.py         Feature Router → 公開Service/legacy facade
 config/features.json            enabled上書き。変更後は再起動
-webui/*.py                      既存機能実装。Stage 4までは物理移動を強制しない
+webui/backend/public/           Prompt / Character / Workbench公開Service契約
+features/<id>/migrations/        owner別SQL revision（中央Runnerのみが適用）
+config/features/<id>.json        Feature-owned設定（features.jsonとは別）
+config/storage/roots.json        storage root IDと既存配置adapter
+webui/*.py                      既存業務Service。SQLと他Feature内部importを除去
 webui/static/index.html         Shellのみ。Feature固有DOMを含めない
 frontend/shell/                 Navigation / Router / Loader / Lifecycle
 frontend/shared/                API / Runtime / Draft / Clipboard等
@@ -58,7 +62,7 @@ Manifest fieldの一覧・契約・互換aliasは `ARCHITECTURE_MIGRATION_STAGE_
 
 `workbench.py` と `image_tools.py` はConfig/GPU/metrics/creationflags/Monitorを依存オブジェクトとして受け取る。`import app` とappのsys.modules別名登録は除去した。Runtime Managerはworkbench moduleをimportせず、projector設定をcallbackで受け取る。
 
-既存Character→Library/Workbench、Video→Character/Library、Prompt Assets→Library等の内部結合は、今回移動しないlegacyとして明示的に残る。これらを新規Featureの実装例としてコピーしない。Owner/Reason/Removal Stageは移行報告のadapter表を参照。
+Stage 4でCharacter→Prompt/Workbench、Video→Character/Prompt/Workbench、Prompt Assets→Prompt/Workbenchを公開Service契約へ変更。Feature間SQL・Repository直結は禁止。公開契約の内部にはowner自身のlegacy実装adapterが残る。Owner/Reason/Removal StageはStage 4報告を参照。
 
 ## HTTPと保存の互換性
 
@@ -66,7 +70,7 @@ Manifest fieldの一覧・契約・互換aliasは `ARCHITECTURE_MIGRATION_STAGE_
 
 Aliasは `backend/transport/alias.py`、起動はbootstrapに移動。`http://bonsai_local.net/` と `http://127.0.0.1:8765/` を実確認。hostsはユーザーが設定済みで、今回変更していない。
 
-Prompt/Characterは `C:\Users\maruk\Models\Bonsai-demo\data\maru_workbench.db`、会話はprojectの `data/chats.sqlite3`。Character画像はshared data/characters、Prompt画像はshared data/prompt_assets。既存管理画像・元レコード・schemaを維持。Chatにはconnection factoryとRepositoryを導入したが、他FeatureのRepository分離・migration台帳はStage 4、Chat統合はStage 6。
+Prompt/Characterは `C:\Users\maruk\Models\Bonsai-demo\data\maru_workbench.db`、会話はprojectの `data/chats.sqlite3`。Character画像はshared data/characters、Prompt画像はshared data/prompt_assets。既存管理画像・元レコード・既存テーブルを維持。Stage 4では新規台帳のみ追加し、既存schemaを検査してbaseline登録。Chat統合はStage 6。
 
 ## Phase A / A-2の業務機能
 
@@ -76,7 +80,7 @@ Image → Video Promptは画像観察→編集可能Motion Plan→JSON presetに
 
 ## 残りの段階
 
-- Stage 4: 各Feature Repository、Shared Service、migration台帳、Asset境界。
+- Stage 4完了: Feature Repository、公開Service、Database Service、Migration、Asset台帳、Config ownership。
 - Stage 5: 共通Runtime lease/Job Queue/worker/telemetry。
 - Stage 6: 検索provider、別承認のChat DB統合、互換adapter撤去。
 
@@ -96,3 +100,22 @@ Stage 3完了後も、これらには進んでいない。詳細: `architecture-
 - 静的配信はfrontend/およびenabled Featureのfrontend/内の.js/.css/.htmlのみ。Python・config・manifestを公開しない。
 
 Frontend controllerには既存DOM生成ロジックを残し、機能を全面書き直していない。Backend legacy serviceの分割はStage 4以降であり、今回行っていない。
+
+## Stage 4のデータ契約と操作
+
+`Router → owner Service → owner Repository → DatabaseFactory`。DatabaseFactoryはforeign_keys=ON、busy_timeout=20000、sqlite3.Row、明示transactionとbackupを統一。Promptは版数確認・保存・履歴追加を単一transactionで実施。画像処理・推論・networkはtransaction外。
+
+新規FeatureのSQLは `features/<id>/migrations/001.sql` 等へ置く。scopeは既定shared、別DBは `migrations/owner.json` のdatabaseで宣言（Chatはchat）。中央Runnerは自動発見し、適用済checksum変更を拒否。起動は診断のみ。
+
+```powershell
+.venv/Scripts/python.exe -X utf8 scripts/migrate_data.py --plan
+.venv/Scripts/python.exe -X utf8 scripts/migrate_data.py --apply
+.venv/Scripts/python.exe -X utf8 scripts/register_assets.py --apply
+.venv/Scripts/python.exe -X utf8 scripts/register_assets.py
+```
+
+適用前にWorkbenchを停止し計画を確認する。applyはログ保存→backup→transaction適用→FK/integrity検査。Asset登録も計画を保存し既存ファイルの現位置だけを登録する。削除・cleanupは行わない。
+
+Asset公開情報はid/root_id/relative_path/hash/MIME/dimensions/created/source/role/kind/status。絶対path・connectionをDTOに含めない。原本を上書きせず、新しいPreview/Inference input等はderivedとして別IDで保持する。pending/ready/failedとintent journalを持ち、不整合検出はread-only。CharacterのORIGINAL/SYNTHETIC/SHEETはCharacter所有の分類であり技術的kindとは別。
+
+設定はLibrary候補・Image Tools・Downloaderを `config/features/` へ移行済み。utilities.jsonを残して互換readし、新ファイルが優先する。settings.json（Core/Runtime/Chat）、workbench.json、Chat/Prompt/Video presetsは所有者を明示して既存配置を保持する。詳細・負債・検証・rollbackは `ARCHITECTURE_MIGRATION_STAGE_4.md`。

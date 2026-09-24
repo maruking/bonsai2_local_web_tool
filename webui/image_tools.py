@@ -1,13 +1,19 @@
 """Original-resolution CPU utilities and isolated, explicitly configured AI workers."""
 import base64, io, json, re, subprocess, sys, threading, time, uuid, zipfile
 from pathlib import Path
+from backend.services.feature_config import FeatureConfig
+from backend.services.storage import storage
 from PIL import Image, ImageOps, features
+from backend.services import uploads
+from backend.services.assets import for_legacy
+ASSET_DB=storage.root("shared_data")/"maru_workbench.db"
 PROJECT=Path(__file__).resolve().parents[1]
 ROOT=PROJECT.parents[1]
-DATA=PROJECT/'data/image_tools'
+DATA=storage.root('image_tools')
 LOCK=threading.RLock()
 RUNNING=threading.Lock()
-def config():return json.loads((PROJECT/'config/utilities.json').read_text(encoding='utf-8'))
+CONFIG=FeatureConfig('image_tools',legacy='utilities.json',keys=('max_upload_bytes', 'max_input_pixels', 'max_output_pixels', 'max_batch', 'storage_limit_bytes', 'gpu_free_floor_mib', 'upscalers', 'background_models'))
+def config():return CONFIG.read()
 def folder(ident):
     if not isinstance(ident,str) or not re.fullmatch(r'[a-f0-9]{32}',ident):raise ValueError('Invalid image/job ID')
     return DATA/ident
@@ -40,21 +46,22 @@ def registry():
         'limits':{k:cfg[k] for k in ('max_upload_bytes','max_input_pixels','max_output_pixels','max_batch')},
         'gpu_free_floor_mib':cfg['gpu_free_floor_mib']}
 def upload(body):
-    name=body.get('name','')
+    name=uploads.filename(body.get('name',''))
     if not isinstance(name,str) or not name or len(name)>240 or any(c in name for c in '/\\\x00'):raise ValueError('Invalid filename')
-    try:raw=base64.b64decode(body.get('data',''),validate=True)
-    except Exception:raise ValueError('Invalid upload encoding') from None
     cfg=config()
+    raw=uploads.decode_base64(body.get('data',''),cfg['max_upload_bytes'])
     if not 0<len(raw)<=cfg['max_upload_bytes']:raise ValueError('Image upload limit: 24 MiB')
-    try:
-        with Image.open(io.BytesIO(raw)) as source:
-            if source.format not in registry()['formats'] or source.width*source.height>cfg['max_input_pixels']:raise ValueError('Unsupported/oversized image')
-            fmt=source.format;im=ImageOps.exif_transpose(source).convert('RGBA')
-    except (OSError,Image.DecompressionBombError):raise ValueError('Invalid image') from None
+    im,media=uploads.decode_image(raw,uploads.UploadPolicy(cfg['max_upload_bytes'],cfg['max_input_pixels'],tuple(registry()['formats'])))
+    fmt=media['format']
     with LOCK:
         if sum(p.stat().st_size for p in DATA.rglob('*') if p.is_file())+len(raw)+im.width*im.height*4>cfg['storage_limit_bytes']:raise ValueError('Image Tools storage full; archive old jobs')
-        ident=uuid.uuid4().hex;f=folder(ident);f.mkdir();(f/'original.bin').write_bytes(raw);im.save(f/'input.png')
-        preview=im.copy();preview.thumbnail((900,900));preview.save(f/'preview.png')
+        ident=uuid.uuid4().hex;f=folder(ident);f.mkdir()
+        assets=for_legacy(ASSET_DB,image_tools=DATA)
+        original_asset=assets.store_asset(raw,'image_tools','.bin',relative_path=ident+'/original.bin',source='image_tools',role='upload')
+        encoded=io.BytesIO();im.save(encoded,format='PNG')
+        assets.store_asset(encoded.getvalue(),'image_tools','.png',relative_path=ident+'/input.png',source='image_tools',role='normalized',kind='derived',parent_id=original_asset['id'])
+        preview=uploads.preview(raw,uploads.UploadPolicy(cfg['max_upload_bytes'],cfg['max_input_pixels'],tuple(registry()['formats'])),900)
+        assets.store_asset(preview,'image_tools','.png',relative_path=ident+'/preview.png',source='image_tools',role='preview',kind='derived',parent_id=original_asset['id'])
         item={'id':ident,'name':name,'width':im.width,'height':im.height,'input_format':fmt,'alpha':im.getextrema()[3][0]<255,'preview':'/api/images/file/'+ident+'/preview.png'}
         save(item);return item
 def bounded_size(w,h):

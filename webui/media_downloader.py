@@ -3,6 +3,8 @@ import datetime as dt
 import ipaddress
 import json
 from pathlib import Path
+from backend.services.feature_config import FeatureConfig
+from backend.services.storage import storage
 import re
 import socket
 import subprocess
@@ -15,9 +17,10 @@ import requests
 
 PROJECT=Path(__file__).resolve().parents[1]
 CACHE={};LOCK=threading.Lock()
-PREVIEWS=PROJECT/'data/media_previews'
+PREVIEWS=storage.root('media_previews')
 MIMES={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','video/mp4':'.mp4','video/webm':'.webm','video/quicktime':'.mov','video/x-m4v':'.m4v'}
-def config():return json.loads((PROJECT/'config/utilities.json').read_text(encoding='utf-8'))
+CONFIG=FeatureConfig('media_downloader',legacy='utilities.json',keys=('instagram_download_directory', 'instagram_max_media_bytes'))
+def config():return CONFIG.read()
 def normalize(url):
     if not isinstance(url,str) or len(url)>500:raise ValueError('Instagram投稿URLを指定してください。')
     p=urlparse(url)
@@ -102,9 +105,7 @@ def settings(body):
         value=body['directory'];path=Path(value)
         if not isinstance(value,str) or not path.is_absolute() or str(path).startswith('\\\\'):raise ValueError('ローカルの絶対パスを指定してください。')
         cfg=config();cfg['instagram_download_directory']=str(path)
-        target=PROJECT/'config/utilities.json'
-        with LOCK:
-            tmp=target.with_suffix('.tmp');tmp.write_text(json.dumps(cfg,ensure_ascii=False,indent=2),encoding='utf-8');tmp.replace(target)
+        with LOCK:CONFIG.write(cfg)
     return {'directory':config()['instagram_download_directory'],'authentication':'Public posts only; no login/session cookies'}
 def action(body):
     if body.get('action')=='inspect':return inspect(body.get('url',''))

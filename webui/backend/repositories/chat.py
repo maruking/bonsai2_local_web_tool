@@ -7,23 +7,9 @@ class ChatRepository:
         self.connect = connect
 
     def initialize(self):
+        # Central startup diagnostic is performed by composition.
         DATA.mkdir(parents=True, exist_ok=True)
         RESULTS.mkdir(parents=True, exist_ok=True)
-        with self.connect() as con:
-            con.executescript('''
-            CREATE TABLE IF NOT EXISTS chats (
-              id TEXT PRIMARY KEY, title TEXT NOT NULL, preset TEXT NOT NULL,
-              created_at TEXT NOT NULL DEFAULT (datetime('now')),
-              updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-            );
-            CREATE TABLE IF NOT EXISTS messages (
-              id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-              role TEXT NOT NULL CHECK(role IN ('user','assistant')),
-              content TEXT NOT NULL, meta_json TEXT NOT NULL DEFAULT '{}',
-              created_at TEXT NOT NULL DEFAULT (datetime('now'))
-            );
-            CREATE INDEX IF NOT EXISTS messages_chat_id ON messages(chat_id, id);
-            ''')
 
     def get_chat(self, chat_id):
         with self.connect() as con:
@@ -65,9 +51,9 @@ class ChatRepository:
             con.execute('INSERT INTO chats(id,title,preset) VALUES(?,?,?)', (chat_id, '新しい会話', preset))
         return {'id': chat_id, 'title': '新しい会話', 'preset': preset}
 
-    def list(self):
+    def list(self, limit=-1, offset=0):
         with self.connect() as con:
-            return [dict(r) for r in con.execute('SELECT * FROM chats ORDER BY updated_at DESC, rowid DESC')]
+            return [dict(r) for r in con.execute('SELECT * FROM chats ORDER BY updated_at DESC, rowid DESC LIMIT ? OFFSET ?', (limit, offset))]
 
     def update_preset(self, chat_id, preset_id):
         with self.connect() as con:

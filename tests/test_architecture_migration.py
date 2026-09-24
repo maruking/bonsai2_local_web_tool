@@ -1,4 +1,5 @@
 """Isolated registry/transport/injection checks. Run with PYTHONPATH=webui."""
+from data_fixture import migrate
 import ast
 import hashlib
 import http.server
@@ -149,6 +150,7 @@ class RegistryTests(unittest.TestCase):
     def test_repository_with_isolated_factory(self):
         factory = DatabaseFactory(self.root/'chat.db')
         repository = ChatRepository(factory.connect)
+        migrate(factory.path,chat=True)
         repository.initialize()
         repository.create('test-chat', 'general')
         repository.save_message('test-chat', 'user', 'hello')

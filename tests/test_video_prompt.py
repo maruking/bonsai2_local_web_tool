@@ -1,4 +1,5 @@
 """Isolated completion cases A–G; inference is mocked, offline paths must not call it."""
+from data_fixture import migrate
 import base64
 import copy
 import json
@@ -22,10 +23,11 @@ class VideoPromptTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
         self.patchers = [patch.object(lib, 'DATA', root), patch.object(lib, 'DB', root / 'test.db'),
-            patch.object(lib, 'ASSETS', root / 'assets'), patch.object(cm, 'ASSETS', root / 'characters'),
-            patch.object(wb, 'JOBS', root / 'jobs')]
+            patch.object(lib, 'ASSETS', root / 'assets'), patch.object(cm, 'ASSETS', root / 'characters'), patch.object(cm, 'DB',root/'test.db'),
+            patch.object(wb, 'JOBS', root / 'jobs'),patch.object(wb,'ASSET_DB',root/'test.db')]
         for p in self.patchers:
             p.start(); self.addCleanup(p.stop)
+        migrate(lib.DB)
         lib.init(); cm.init()
         self.raw = (P / 'tests/vision-fixture.png').read_bytes()
         self.job = wb.upload(dict(name='scene.png', data=base64.b64encode(self.raw).decode()))

@@ -1,10 +1,10 @@
 # MARU LOCAL AI WORKBENCH — Architecture Re-Planning
 
 作成日: 2026-09-24
-状態: **設計方針承認済み。Stage 0〜3実装・検証済み。Stage 4以降は未着手、追加承認待ち。**
+状態: **設計方針承認済み。Stage 0〜4実装・検証済み。Stage 5以降は未着手、追加承認待ち。**
 調査対象: `C:\Users\maruk\Models\Bonsai-demo\projects\bonsai2-poc`
 
-原設計調査時は本書だけを作成した。その後の明示的承認によりStage 0〜3を実装した。以下のCurrent Architecture/行番号/調査結果は**移行前Baseline**として保持する。現在の実装はARCHITECTURE.md、ARCHITECTURE_MIGRATION_STAGE_0_2.md、ARCHITECTURE_MIGRATION_STAGE_3.mdを正とする。Stage 4以降の内容は引き続き将来案。
+原設計調査時は本書だけを作成した。その後の明示的承認によりStage 0〜4を実装した。以下のCurrent Architecture/行番号/調査結果は**移行前Baseline**として保持する。現在の実装はARCHITECTURE.md、ARCHITECTURE_MIGRATION_STAGE_0_2.md、ARCHITECTURE_MIGRATION_STAGE_3.md、ARCHITECTURE_MIGRATION_STAGE_4.mdを正とする。Stage 5以降の内容は引き続き将来案。
 
 **推奨方針:** ローカル単体運用のまま、Feature Moduleを単位とするモジュール型モノリスへ段階移行する。フロントエンドはvanilla JavaScript＋ブラウザ標準ES Modules。バックエンドはPythonの機能別Router・Service・Repositoryと明示的な依存注入。RegistryでNavigation、画面、API、利用可能な機能を登録し、共通Runtimeと永続Job管理を整える。React、FastAPI、Redis、Dockerの導入は前提にしない。
 
@@ -715,3 +715,16 @@ Stage 4のmigration基盤はStage 5の永続Job tableの前提。Chat DB統合�
 実ブラウザ20往復、仮Feature追加、意図的import失敗、Video disabled、直接URL・Back/Forward・Refresh、CPU画像処理・WD14、Chat Auto Load、Auto Unloadを検証した。Frontend契約と静的配信の自動テストを追加。詳細な数値・残課題はStage 3 reportを参照。
 
 Stage 4のBackend Feature service/repository分割は未着手。Stage 3のレビューを受けた後、別途承認により開始する。Frontendの機能別controller内に残る密な旧コードとCSSの未使用rule整理は将来の小規模保守対象であり、中央依存の再導入は認めない。
+
+
+## Stage 4 実績追記 — 2026-09-24
+
+この追記がStage 4の実施状態を更新する。上記の将来案・調査時点の行番号は履歴として残す。
+
+Stage 4完了。共通DB policy、Prompt/Character/Chat/Asset Repository、owner別公開Service、中央Migration Runner、既存schema baseline、Asset登録/resolve/failure状態、storage root ID、共通Upload policy、Feature-owned Configを実装。旧データを全面変換せず、旧schemaとpathを維持した。Character→Library connection利用とFeature間直接内部importを解消。Chatは別DB。
+
+新Featureの独自table・Asset・Config fixtureは、app.py／中央DB接続コードを変更せず追加できた。FTS/RAG/Vector、Chat統合、永続Job Queue、Runtime lease、GPU scheduler、Model Registryには着手していない。
+
+検証: Stage 4 isolated tests 17、既存Registry 11、Video 6、Frontend Python 4 / Node 6、Character、Utilities、旧Library import/export、Downloader mock/Range、実Studio/WD14/Vision、Auto Load/Unload、Aliasおよび7 Feature UI。既存11テーブル全行完全一致、既存データファイル468件hash一致。詳細は `ARCHITECTURE_MIGRATION_STAGE_4.md`。
+
+Stage 5は開始可能。ただし今回の実装作業はStage 4で停止する。Stage 5では既存Job JSON／Image output／Downloader streamingと共通Asset確定の境界を統合し、Runtime lease/永続Job基盤を実装する。画像生成モデルを追加する承認は含まれない。

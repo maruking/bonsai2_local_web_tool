@@ -9,12 +9,23 @@ import uuid
 from collections import Counter
 from pathlib import Path
 from PIL import Image, ImageOps
-import prompt_library
-import workbench
+from backend.services import uploads
+from backend.services.assets import for_legacy
+
+def assets_service():return for_legacy(DB, characters=ASSETS)
+
+from backend.services.database import DatabaseFactory
+from backend.services.storage import storage
+from backend.repositories.character_manager import CharacterRepository
+
+def repository():return CharacterRepository(DatabaseFactory(DB))
+
+from backend.public import prompts
+from backend.public import workbench
 
 ROOT=Path(__file__).resolve().parents[3]
-ASSETS=ROOT/'data/characters'
-DB=prompt_library.DB
+ASSETS=storage.root('characters')
+DB=storage.root('shared_data')/'maru_workbench.db'
 TYPES=('ORIGINAL','CHARACTER_SHEET','SYNTHETIC','GENERATED_RESULT','OTHER')
 ANGLES=('FRONT','LEFT_45','RIGHT_45','LEFT_PROFILE','RIGHT_PROFILE','BACK','UNKNOWN')
 FRAMES=('FACE','HEAD_SHOULDERS','BUST','UPPER_BODY','COWBOY','FULL_BODY','BACK_FULL_BODY','OTHER')
@@ -32,59 +43,37 @@ def cleantext(value,limit=2000):
     return value.strip()
 def init():
     ASSETS.mkdir(parents=True,exist_ok=True)
-    prompt_library.init()
-    with prompt_library.connect() as db:
-        db.executescript('''
-        CREATE TABLE IF NOT EXISTS characters(id TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,
-          tags TEXT NOT NULL,notes TEXT NOT NULL,main_reference_id TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS character_attributes(id TEXT PRIMARY KEY,character_id TEXT NOT NULL,category TEXT NOT NULL,
-          name TEXT NOT NULL,value TEXT NOT NULL,lock_state TEXT NOT NULL,confidence REAL,source TEXT NOT NULL,
-          updated_at TEXT NOT NULL,FOREIGN KEY(character_id) REFERENCES characters(id));
-        CREATE INDEX IF NOT EXISTS character_attributes_owner ON character_attributes(character_id);
-        CREATE TABLE IF NOT EXISTS character_references(id TEXT PRIMARY KEY,character_id TEXT NOT NULL,type TEXT NOT NULL,
-          view_angle TEXT NOT NULL,framing TEXT NOT NULL,body_coverage TEXT NOT NULL,expression TEXT NOT NULL,
-          clothing TEXT NOT NULL,source_workflow TEXT NOT NULL,source_model TEXT NOT NULL,prompt TEXT NOT NULL,
-          notes TEXT NOT NULL,filename TEXT NOT NULL,asset TEXT NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL,
-          dataset_include INTEGER NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(character_id) REFERENCES characters(id));
-        CREATE INDEX IF NOT EXISTS character_references_owner ON character_references(character_id);
-        CREATE TABLE IF NOT EXISTS character_methods(id TEXT PRIMARY KEY,character_id TEXT NOT NULL,name TEXT NOT NULL,
-          kind TEXT NOT NULL,purpose TEXT NOT NULL,workflow TEXT NOT NULL,required_models TEXT NOT NULL,
-          properties TEXT NOT NULL,availability TEXT NOT NULL,notes TEXT NOT NULL,
-          FOREIGN KEY(character_id) REFERENCES characters(id));
-        CREATE TABLE IF NOT EXISTS character_dataset_items(id TEXT PRIMARY KEY,character_id TEXT NOT NULL,
-          reference_id TEXT,source_type TEXT NOT NULL,asset TEXT NOT NULL,notes TEXT NOT NULL,
-          FOREIGN KEY(character_id) REFERENCES characters(id));
-        CREATE TABLE IF NOT EXISTS character_analyses(id TEXT PRIMARY KEY,character_id TEXT NOT NULL,
-          reference_id TEXT NOT NULL,candidates TEXT NOT NULL,raw_output TEXT NOT NULL,created_at TEXT NOT NULL,
-          FOREIGN KEY(character_id) REFERENCES characters(id));
-        ''')
+    from backend.services.migrations import MigrationRunner, discover
+    from backend.services.storage import PROJECT
+    MigrationRunner(DatabaseFactory(DB), discover(PROJECT, {'character_manager'})).require_current()
+
 def rowdict(row):return dict(row)
 def character(cid,db):
-    row=db.execute('SELECT * FROM characters WHERE id=?',(ident(cid),)).fetchone()
+    row=db.get_character((ident(cid),)).fetchone()
     if not row:raise ValueError('Character not found')
     r=rowdict(row);r['tags']=json.loads(r['tags']);return r
-def touch(db,cid):db.execute('UPDATE characters SET updated_at=? WHERE id=?',(now(),cid))
+def touch(db,cid):db.touch((now(),cid))
 def all_for(cid):
-    with prompt_library.connect() as db:
+    with repository().session() as db:
         c=character(cid,db)
-        c['attributes']=[rowdict(x) for x in db.execute('SELECT * FROM character_attributes WHERE character_id=? ORDER BY category,name',(cid,))]
-        c['references']=[rowdict(x) for x in db.execute('SELECT * FROM character_references WHERE character_id=? ORDER BY created_at',(cid,))]
-        c['methods']=[dict(rowdict(x),required_models=json.loads(x['required_models']),properties=json.loads(x['properties'])) for x in db.execute('SELECT * FROM character_methods WHERE character_id=? ORDER BY name',(cid,))]
-        c['dataset_items']=[rowdict(x) for x in db.execute('SELECT * FROM character_dataset_items WHERE character_id=?',(cid,))]
+        c['attributes']=[rowdict(x) for x in db.attributes((cid,))]
+        c['references']=[rowdict(x) for x in db.references((cid,))]
+        c['methods']=[dict(rowdict(x),required_models=json.loads(x['required_models']),properties=json.loads(x['properties'])) for x in db.methods((cid,))]
+        c['dataset_items']=[rowdict(x) for x in db.dataset_items((cid,))]
     c['coverage']=coverage(c['references'])
     c['counts']=dict(Counter(x['type'] for x in c['references']))
     c['dataset_count']=sum(x['dataset_include'] for x in c['references'])+len(c['dataset_items'])
     return c
-def list_characters():
-    with prompt_library.connect() as db:
-        ids=[r[0] for r in db.execute('SELECT id FROM characters ORDER BY updated_at DESC')]
+def list_characters(limit=-1, offset=0, query=""):
+    with repository().session() as db:
+        ids=[r[0] for r in db.list_ids(limit, offset, query)]
     return [all_for(cid) for cid in ids]
 
 def prompt_relation(cid=None, rid=None):
     """Resolve explicit reference relations and current authoritative LOCK attributes."""
     if rid:
-        with prompt_library.connect() as db:
-            ref=db.execute('SELECT character_id FROM character_references WHERE id=?',(ident(rid),)).fetchone()
+        with repository().session() as db:
+            ref=db.reference_owner((ident(rid),)).fetchone()
         if not ref:raise ValueError('Reference not found')
         if cid and cid!=ref['character_id']:raise ValueError('Reference belongs to a different character')
         cid=ref['character_id']
@@ -98,7 +87,7 @@ def reference_job(cid, rid):
     if not rid:raise ValueError('Choose a character reference')
     c=all_for(relation['character_id']);ref=next(r for r in c['references'] if r['id']==rid)
     source=ASSETS/ref['asset']
-    job=workbench.upload(dict(name=source.name,data=base64.b64encode(source.read_bytes()).decode()))
+    job=workbench.create_job(dict(name=source.name,data=base64.b64encode(source.read_bytes()).decode()))
     job['character_relation']=relation
     workbench.save_job(job)
     return job
@@ -108,16 +97,15 @@ def save_character(body):
     tags=body.get('tags',[])
     if not isinstance(tags,list) or len(tags)>100 or any(not isinstance(t,str) or len(t)>100 for t in tags):raise ValueError('Invalid tags')
     desc=cleantext(body.get('description',''),8000);notes=cleantext(body.get('notes',''),8000);stamp=now()
-    with prompt_library.connect() as db:
+    with repository().session(write=True) as db:
         if body.get('id'):
             cid=ident(body['id']);character(cid,db)
-            db.execute('UPDATE characters SET name=?,description=?,tags=?,notes=?,updated_at=? WHERE id=?',(name,desc,json.dumps(tags,ensure_ascii=False),notes,stamp,cid))
+            db.save_get_character((name,desc,json.dumps(tags,ensure_ascii=False),notes,stamp,cid))
         else:
             cid=uuid.uuid4().hex
-            db.execute('INSERT INTO characters VALUES(?,?,?,?,?,?,?,?)',(cid,name,desc,json.dumps(tags,ensure_ascii=False),notes,None,stamp,stamp))
+            db.insert_character((cid,name,desc,json.dumps(tags,ensure_ascii=False),notes,None,stamp,stamp))
             for method in METHODS:
-                db.execute('INSERT INTO character_methods VALUES(?,?,?,?,?,?,?,?,?,?)',
-                    (uuid.uuid4().hex,cid,method,'','', '', '[]','{}','UNKNOWN',''))
+                db.insert_method((uuid.uuid4().hex,cid,method,'','', '', '[]','{}','UNKNOWN',''))
     return all_for(cid)
 def attribute(body):
     cid=ident(body.get('character_id'));category=cleantext(body.get('category','OTHER'),100).upper();name=cleantext(body.get('name',''),120)
@@ -126,43 +114,39 @@ def attribute(body):
     if state not in ('LOCK','VARIABLE') or source not in SOURCES:raise ValueError('Invalid state/source')
     confidence=body.get('confidence')
     if confidence is not None and (isinstance(confidence,bool) or not isinstance(confidence,(float,int)) or not 0<=confidence<=1):raise ValueError('Invalid confidence')
-    with prompt_library.connect() as db:
+    with repository().session(write=True) as db:
         character(cid,db)
-        old=db.execute('SELECT id FROM character_attributes WHERE character_id=? AND category=? AND name=? COLLATE NOCASE',(cid,category,name)).fetchone()
+        old=db.find_attribute((cid,category,name)).fetchone()
         aid=old['id'] if old else uuid.uuid4().hex
-        db.execute('INSERT OR REPLACE INTO character_attributes VALUES(?,?,?,?,?,?,?,?,?)',(aid,cid,category,name,value,state,confidence,source,now()))
+        db.put_attribute((aid,cid,category,name,value,state,confidence,source,now()))
         touch(db,cid)
     return all_for(cid)
 def add_reference(body):
     cid=ident(body.get('character_id'));rtype=body.get('type','ORIGINAL');angle=body.get('view_angle','UNKNOWN');frame=body.get('framing','OTHER')
     if rtype not in TYPES or angle not in ANGLES or frame not in FRAMES:raise ValueError('Invalid reference classification')
-    filename=cleantext(body.get('filename',''),240)
+    filename=uploads.filename(body.get('filename',''))
     if not filename or any(x in filename for x in '/\\\x00'):raise ValueError('Invalid filename')
     ext=Path(filename).suffix.lower()
     if ext not in ('.png','.jpg','.jpeg','.webp'):raise ValueError('Unsupported image format')
-    try:raw=base64.b64decode(body.get('data',''),validate=True)
-    except Exception:raise ValueError('Invalid image encoding') from None
-    if not 0<len(raw)<=12*1024**2:raise ValueError('Image exceeds 12 MiB')
-    try:
-        with Image.open(io.BytesIO(raw)) as im:
-            if im.format not in ('PNG','JPEG','WEBP') or im.width*im.height>40_000_000:raise ValueError('Invalid image dimensions')
-            im.load();width,height=im.size
-    except OSError:raise ValueError('Invalid image') from None
-    with prompt_library.connect() as db:character(cid,db)
+    raw=uploads.decode_base64(body.get('data',''),12*1024**2)
+    _,media=uploads.decode_image(raw,uploads.UploadPolicy(12*1024**2,40_000_000))
+    width,height=media['width'],media['height']
+    with repository().session(write=True) as db:character(cid,db)
     group={'ORIGINAL':'original','CHARACTER_SHEET':'sheets','SYNTHETIC':'synthetic','GENERATED_RESULT':'generated','OTHER':'other'}[rtype]
     folder=ASSETS/cid/group;folder.mkdir(parents=True,exist_ok=True);asset=uuid.uuid4().hex+ext;path=folder/asset
-    path.write_bytes(raw)
+    stored=assets_service().store_asset(raw,'characters',ext,relative_path=f'{cid}/{group}/{asset}',source='character_manager',role='reference',kind='original')
     rid=uuid.uuid4().hex
     fields=[cleantext(body.get(k,''),4000) for k in ('body_coverage','expression','clothing','source_workflow','source_model','prompt','notes')]
     try:
-        with prompt_library.connect() as db:
+        with repository().session(write=True) as db:
             character(cid,db)
-            db.execute('INSERT INTO character_references VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                (rid,cid,rtype,angle,frame,*fields,filename,f'{cid}/{group}/{asset}',width,height,1 if body.get('dataset_include') else 0,now()))
-            if body.get('main') or not db.execute('SELECT main_reference_id FROM characters WHERE id=?',(cid,)).fetchone()[0]:
-                db.execute('UPDATE characters SET main_reference_id=? WHERE id=?',(rid,cid))
+            db.insert_reference((rid,cid,rtype,angle,frame,*fields,filename,f'{cid}/{group}/{asset}',width,height,1 if body.get('dataset_include') else 0,now()))
+            if body.get('main') or not db.main_reference((cid,)).fetchone()[0]:
+                db.set_main_reference((rid,cid))
             touch(db,cid)
-    except Exception:path.unlink(missing_ok=True);raise
+    except Exception:
+        assets_service().mark_reference_failure(stored['id'],'Character reference commit failed')
+        raise
     return all_for(cid)
 def update_reference(body):
     cid=ident(body.get('character_id'));rid=ident(body.get('id'))
@@ -174,22 +158,15 @@ def update_reference(body):
     for k in ('body_coverage','expression','clothing','source_workflow','source_model','prompt','notes'):
         if k in body:updates[k]=cleantext(body[k],4000)
     if 'dataset_include' in body:updates['dataset_include']=1 if body['dataset_include'] else 0
-    old_asset=None;new_file=None
-    with prompt_library.connect() as db:
+    with repository().session(write=True) as db:
         character(cid,db)
-        row=db.execute('SELECT * FROM character_references WHERE id=? AND character_id=?',(rid,cid)).fetchone()
+        row=db.get_reference((rid,cid)).fetchone()
         if not row:raise ValueError('Reference not found')
-        if updates.get('type') and updates['type']!=row['type']:
-            group={'ORIGINAL':'original','CHARACTER_SHEET':'sheets','SYNTHETIC':'synthetic','GENERATED_RESULT':'generated','OTHER':'other'}[updates['type']]
-            old_asset=ASSETS/row['asset'];new_file=ASSETS/cid/group/(uuid.uuid4().hex+old_asset.suffix)
-            new_file.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(old_asset,new_file)
-            updates['asset']=f'{cid}/{group}/{new_file.name}'
         try:
-            if updates:db.execute('UPDATE character_references SET '+','.join(k+'=?' for k in updates)+' WHERE id=?',(*updates.values(),rid))
+            if updates:db.update_reference(updates, rid)
         except Exception:
-            if new_file:new_file.unlink(missing_ok=True)
             raise
-        if body.get('main'):db.execute('UPDATE characters SET main_reference_id=? WHERE id=?',(rid,cid))
+        if body.get('main'):db.set_main((rid,cid))
         touch(db,cid)
     return all_for(cid)
 def coverage(refs):
@@ -215,11 +192,10 @@ def method(body):
     if availability not in ('READY','MISSING','UNKNOWN','NOT_REGISTERED'):raise ValueError('Invalid availability')
     models=body.get('required_models',[]);properties=body.get('properties',{})
     if not isinstance(models,list) or not isinstance(properties,dict) or len(json.dumps(models))+len(json.dumps(properties))>20000:raise ValueError('Invalid method metadata')
-    with prompt_library.connect() as db:
+    with repository().session(write=True) as db:
         character(cid,db)
-        old=db.execute('SELECT id FROM character_methods WHERE character_id=? AND name=?',(cid,name)).fetchone();mid=old[0] if old else uuid.uuid4().hex
-        db.execute('INSERT OR REPLACE INTO character_methods VALUES(?,?,?,?,?,?,?,?,?,?)',
-            (mid,cid,name,cleantext(body.get('kind',''),100),cleantext(body.get('purpose',''),1000),
+        old=db.find_method((cid,name)).fetchone();mid=old[0] if old else uuid.uuid4().hex
+        db.put_method((mid,cid,name,cleantext(body.get('kind',''),100),cleantext(body.get('purpose',''),1000),
              cleantext(body.get('workflow',''),500),json.dumps(models),json.dumps(properties),availability,cleantext(body.get('notes',''),2000)))
         touch(db,cid)
     return all_for(cid)
@@ -263,22 +239,18 @@ def save_prompt(body):
             with Image.open(io.BytesIO(raw)) as im:
                 im=ImageOps.exif_transpose(im);im.thumbnail((1536,1536))
                 out=io.BytesIO();im.convert('RGB').save(out,format='JPEG',quality=88);raw=out.getvalue()
-        managed=prompt_library.reference({'data':base64.b64encode(raw).decode()})['reference']
+        managed=prompts.store_reference({'data':base64.b64encode(raw).decode()})['reference']
     record=dict(title=cleantext(body.get('title') or c['name']+' · '+result['model_type'],200),type='Image',model_type=result['model_type'],
         model='',text_encoders=[],prompt=body.get('prompt') if isinstance(body.get('prompt'),str) else result['prompt'],negative_prompt=body.get('negative_prompt',''),
         memo='',tags=c['tags'],reference=managed,metadata={'source':'Character Manager','character_id':c['id'],'character_name':c['name'],
         'reference_id':result['reference_id'],'consistency_method':result['method'],'workflow':result['workflow']})
-    return prompt_library.save(record)
+    return prompts.save_prompt(record)
 def analyze(body,manager):
     c=all_for(body.get('character_id'));rid=ident(body.get('reference_id') or c['main_reference_id']);ref=next((r for r in c['references'] if r['id']==rid),None)
     if not ref:raise ValueError('Choose a reference image')
-    original=ASSETS/ref['asset'];normalized=original.with_suffix('.analysis.png')
-    try:
-        with Image.open(original) as im:
-            im=ImageOps.exif_transpose(im);im.thumbnail((1536,1536));im.convert('RGB').save(normalized)
-        system='Inspect this fictional character image. Return only JSON: {"attributes":[{"category":"HAIR","name":"Hair Color","value":"pink","confidence":0.8},...]}. Use FACE, HAIR, EYES, SKIN, BODY, CLOTHING, ACCESSORIES, STYLE. Include visible facts only; do not infer unseen back hair/body. Confidence 0..1. No markdown.'
-        result=workbench.completion(manager,'Observe the visible character attributes. Unknown/unseen attributes must be omitted.',system,normalized,max_tokens=800)
-    finally:normalized.unlink(missing_ok=True)
+    normalized=uploads.preview((ASSETS/ref['asset']).read_bytes(),uploads.UploadPolicy(12*1024**2,40_000_000),1536)
+    system='Inspect this fictional character image. Return only JSON: {"attributes":[{"category":"HAIR","name":"Hair Color","value":"pink","confidence":0.8},...]}. Use FACE, HAIR, EYES, SKIN, BODY, CLOTHING, ACCESSORIES, STYLE. Include visible facts only; do not infer unseen back hair/body. Confidence 0..1. No markdown.'
+    result=workbench.complete_image(manager,'Observe the visible character attributes. Unknown/unseen attributes must be omitted.',system,normalized,max_tokens=800)
     raw=result['output'].strip();candidate=[]
     try:
         parsed=json.loads(re.sub(r'^```(?:json)?\s*|\s*```$','',raw))
@@ -292,30 +264,32 @@ def analyze(body,manager):
                     'source':ref['type'] if ref['type'] in SOURCES else 'INFERRED','prior':prior})
     except (ValueError,TypeError,KeyError):pass
     aid=uuid.uuid4().hex
-    with prompt_library.connect() as db:db.execute('INSERT INTO character_analyses VALUES(?,?,?,?,?,?)',(aid,c['id'],rid,json.dumps(candidate,ensure_ascii=False),raw,now()))
+    with repository().session(write=True) as db:db.insert_analysis((aid,c['id'],rid,json.dumps(candidate,ensure_ascii=False),raw,now()))
     return {'analysis_id':aid,'candidates':candidate,'raw_output':raw,'reference_id':rid,'metrics':{k:result.get(k) for k in ('total_seconds','ttft_seconds','peak_gpu_mib')}}
 def apply_analysis(body):
     cid=ident(body.get('character_id'));aid=ident(body.get('analysis_id'));chosen=body.get('indices',[])
-    with prompt_library.connect() as db:
-        character(cid,db);row=db.execute('SELECT * FROM character_analyses WHERE id=? AND character_id=?',(aid,cid)).fetchone()
+    with repository().session() as db:
+        character(cid,db);row=db.get_analysis((aid,cid)).fetchone()
         if not row:raise ValueError('Analysis not found')
         candidates=json.loads(row['candidates'])
     if not isinstance(chosen,list) or any(type(i)!=int or not 0<=i<len(candidates) for i in chosen):raise ValueError('Invalid selection')
     skipped=[]
-    for index in dict.fromkeys(chosen):
-        item=candidates[index]
-        with prompt_library.connect() as db:
-            old=db.execute('SELECT source FROM character_attributes WHERE character_id=? AND category=? AND name=? COLLATE NOCASE',(cid,item['category'],item['name'])).fetchone()
-        if old and old['source']=='USER_DEFINED':skipped.append(item['name']);continue
-        attribute(dict(character_id=cid,category=item['category'],name=item['name'],value=item['value'],
-                       confidence=item['confidence'],source=item['source'],lock_state='VARIABLE'))
+    with repository().session(write=True) as db:
+        for index in dict.fromkeys(chosen):
+            item=candidates[index]
+            old=db.attribute_source((cid,item['category'],item['name'])).fetchone()
+            if old and old['source']=='USER_DEFINED':skipped.append(item['name']);continue
+            prior=db.find_attribute((cid,item['category'],item['name'])).fetchone()
+            ident_value=prior['id'] if prior else uuid.uuid4().hex
+            db.put_attribute((ident_value,cid,item['category'],item['name'],item['value'],'VARIABLE',item['confidence'],item['source'],now()))
+        touch(db,cid)
     return {'character':all_for(cid),'skipped_user_defined':skipped}
 def asset(path):
     match=re.fullmatch(r'/api/characters/asset/([a-f0-9]{32})/(original|sheets|synthetic|generated|other)/([a-f0-9]{32}\.(?:png|jpg|jpeg|webp))',path)
     if not match:return None
     relative='/'.join(match.groups())
-    with prompt_library.connect() as db:
-        if not db.execute('SELECT 1 FROM character_references WHERE asset=?',(relative,)).fetchone():return None
+    with repository().session() as db:
+        if not db.has_reference_asset((relative,)).fetchone():return None
     file=ASSETS/relative
     if file.is_file():return file.read_bytes(),{'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp'}[file.suffix[1:]]
 def action(body,manager):

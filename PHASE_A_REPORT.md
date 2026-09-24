@@ -47,3 +47,14 @@ Phase A/A-2の業務処理・Frontend・DB schemaを維持し、Feature Registry
 今回の検証で追加した会話とQA用Video Promptは移行報告に列挙。ユーザーの既存レコードは上書きしていない。Instagram実サイトのdownload成功は今回主張しない。
 
 Stage 3以降には進んでいない。実装・テスト・互換負債・rollbackの詳細はARCHITECTURE_MIGRATION_STAGE_0_2.md、移行前はMIGRATION_BASELINE.md。
+
+
+## Architecture Migration Stage 4 — 2026-09-24
+
+Stage 4成功。既存の業務機能・Frontendを維持し、Prompt/Character/Chat Repository、共通Database Service、公開Service、Migration Runner、Asset ServiceとConfig ownershipを追加した。Chat DBは統合していない。package追加なし。
+
+開始時Backupとの比較で、Prompt 7・Version 11・Character 1・Attributes 13・References 2・Methods 8・Dataset 0・Analyses 1・Chat 28・Messages 54を含む既存11テーブルの全行が完全一致。既存データファイル468件（shared managed assets 14件を含む）もhash一致。外部キー違反0。既存Assetの移動なし。初回104ファイルを現位置登録し、回帰試験の新規入力11ファイルを加えて台帳115件。
+
+17件のStage 4隔離試験でMigration rollback/recovery、Asset途中失敗検出、Prompt同時更新競合、Character LOCK/public API、別Chat DB、Feature拡張fixtureを検証。旧機能回帰と7 Feature UIも通過。実Auto Unloadは6519 MiBを解放（GPU全体の差分、専用process測定ではない）。初回Unload試験は他試験の停止操作と競合したため除外し、単独再試験で通過。15分設定へ復元済み。
+
+詳細・backup/rollback・残るadapterは `ARCHITECTURE_MIGRATION_STAGE_4.md`。Stage 5以降は未着手。

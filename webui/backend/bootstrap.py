@@ -65,6 +65,10 @@ def build_application(*, runtime=None, registry=None, initialize=True):
     runtime = runtime or Manager(settings.config, projector)
     repository = ChatRepository(DatabaseFactory(settings.DB).connect)
     if initialize:
+        from backend.services.migrations import MigrationRunner, discover
+        from backend.services.storage import storage
+        MigrationRunner(DatabaseFactory(settings.DB), discover(settings.PROJECT, database='chat')).require_current()
+        MigrationRunner(DatabaseFactory(storage.root('shared_data')/'maru_workbench.db'), discover(settings.PROJECT, shared=True, database='shared')).require_current()
         repository.initialize()
     chat = ChatService(repository, runtime, settings.config, settings.presets,
         lambda: json.loads((settings.PROJECT / 'config/tower-schema.json').read_text(encoding='utf-8')))

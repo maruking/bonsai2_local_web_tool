@@ -1,0 +1,41 @@
+{
+  "shared_data": {
+    "base": "shared",
+    "path": "data"
+  },
+  "characters": {
+    "base": "shared",
+    "path": "data/characters"
+  },
+  "prompt_assets": {
+    "base": "shared",
+    "path": "data/prompt_assets"
+  },
+  "backup": {
+    "base": "shared",
+    "path": "backups"
+  },
+  "project_data": {
+    "base": "project",
+    "path": "data"
+  },
+  "jobs": {
+    "base": "project",
+    "path": "data/jobs"
+  },
+  "image_tools": {
+    "base": "project",
+    "path": "data/image_tools"
+  },
+  "media_previews": {
+    "base": "project",
+    "path": "data/media_previews"
+  },
+  "temp": {
+    "base": "project",
+    "path": "data/asset-staging"
+  },
+  "downloads": {
+    "path": "C:\\Users\\maruk\\Documents\\Genelate_img\\etc"
+  }
+}

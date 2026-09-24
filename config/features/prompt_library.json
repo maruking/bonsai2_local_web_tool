@@ -1,0 +1,15 @@
+{
+  "library_model_suggestions": [
+    "Krea2",
+    "FLUX",
+    "Pony",
+    "SDXL",
+    "MiniMax H3",
+    "Wan"
+  ],
+  "library_encoder_suggestions": [
+    "CLIP",
+    "T5",
+    "Qwen"
+  ]
+}

@@ -17,10 +17,14 @@ import uuid
 import warnings
 
 from PIL import Image, ImageOps
+from backend.services.storage import storage
+from backend.services import uploads
+from backend.services.assets import for_legacy
+ASSET_DB=storage.root("shared_data")/"maru_workbench.db"
 
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parents[1]
-JOBS = PROJECT / 'data/jobs'
+JOBS = storage.root('jobs')
 LOCK = threading.RLock()
 TEXT_EXTENSIONS = {'.txt', '.md', '.json', '.csv', '.py', '.gd', '.js', '.ts', '.ps1', '.bat', '.yaml', '.yml', '.toml', '.log'}
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp'}
@@ -64,22 +68,20 @@ def save_job(job):
 
 def upload(body):
     cfg = config()
-    name = body.get('name')
+    name = uploads.filename(body.get('name'))
     if not isinstance(name, str) or not name or len(name) > 240 or any(c in name for c in '/\\\x00'):
         raise ValueError('Invalid filename')
     extension = Path(name).suffix.lower()
     if extension not in TEXT_EXTENSIONS | IMAGE_EXTENSIONS:
         raise ValueError('Unsupported file type. PDF is a later stage; executable binaries are not accepted.')
-    try:
-        raw = base64.b64decode(body.get('data', ''), validate=True)
-    except (ValueError, TypeError):
-        raise ValueError('Invalid base64 upload') from None
     image = extension in IMAGE_EXTENSIONS
     limit = cfg['max_image_bytes'] if image else cfg['max_text_bytes']
+    raw = uploads.decode_base64(body.get('data',''),limit)
     if not 0 < len(raw) <= limit:
         raise ValueError(f'File size limit: {limit} bytes')
     details, decoded, normalized = {}, None, None
     if image:
+        uploads.decode_image(raw,uploads.UploadPolicy(limit,cfg['max_image_pixels']))
         with warnings.catch_warnings():
             warnings.simplefilter('error', Image.DecompressionBombWarning)
             try:
@@ -128,11 +130,12 @@ def upload(body):
         ident = uuid.uuid4().hex
         folder = job_dir(ident)
         folder.mkdir()
-        (folder / ('original' + extension)).write_bytes(raw)
+        assets=for_legacy(ASSET_DB,jobs=JOBS)
+        original_asset=assets.store_asset(raw,'jobs',extension,relative_path=ident+'/original'+extension,source='workbench',role='upload',kind='original')
         if image:
-            (folder / 'image.png').write_bytes(normalized)
+            assets.store_asset(normalized,'jobs','.png',relative_path=ident+'/image.png',source='workbench',role='inference_image',kind='derived',parent_id=original_asset['id'])
         else:
-            (folder / 'extracted.txt').write_text(decoded, encoding='utf-8')
+            assets.store_asset(decoded.encode('utf-8'),'jobs','.txt',relative_path=ident+'/extracted.txt',source='workbench',role='extracted_text',kind='derived',parent_id=original_asset['id'])
         job = dict(id=ident, name=name, kind='image' if image else 'text', original_extension=extension,
             sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw), details=details, created_at=time.time(),
             prompts={}, analyses=[], preview=f'/api/workbench/asset/{ident}' if image else None)

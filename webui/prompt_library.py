@@ -5,53 +5,39 @@ import io
 import json
 from pathlib import Path
 import re
-import sqlite3
 import uuid
 import shutil
 from contextlib import contextmanager
 from PIL import Image, ImageOps
+from backend.services import uploads
+from backend.services.assets import for_legacy
+
+def assets_service():return for_legacy(DB, prompt_assets=ASSETS)
+
+from backend.services.database import DatabaseFactory
+from backend.services.storage import storage
+from backend.repositories.prompt_library import PromptRepository
+
+def repository():return PromptRepository(DatabaseFactory(DB))
+
 
 ROOT=Path(__file__).resolve().parents[3]
-DATA=ROOT/'data'
+DATA=storage.root('shared_data')
 DB=DATA/'maru_workbench.db'
-ASSETS=DATA/'prompt_assets'
+ASSETS=storage.root('prompt_assets')
 FIELDS=('title','type','model','text_encoders','prompt','negative_prompt','memo','tags','favorite','reference')
 EXTRA={'model_type':'','analysis':'','metadata':{},'assets':[]}
 JSON_FIELDS=('tags','text_encoders','metadata','assets')
 ASSET_NAME=r'[a-f0-9]{32}\.(?:png|jpg|jpeg|webp|json|txt|mp4|webm|mov)'
-@contextmanager
 def connect():
-    DATA.mkdir(parents=True,exist_ok=True)
-    con=sqlite3.connect(DB,timeout=20);con.row_factory=sqlite3.Row
-    try:
-        with con:
-            yield con
-    finally:
-        con.close()
+    return DatabaseFactory(DB).connect()
+
 def init():
     ASSETS.mkdir(parents=True,exist_ok=True)
-    with connect() as con:
-        con.executescript('''PRAGMA journal_mode=WAL;
-        CREATE TABLE IF NOT EXISTS prompts(id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL,
-          model TEXT NOT NULL, text_encoders TEXT NOT NULL, prompt TEXT NOT NULL, negative_prompt TEXT NOT NULL,
-          memo TEXT NOT NULL, tags TEXT NOT NULL, favorite INTEGER NOT NULL, reference TEXT,
-          created_at TEXT NOT NULL, updated_at TEXT NOT NULL, version INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS prompt_versions(id TEXT NOT NULL, version INTEGER NOT NULL,
-          record TEXT NOT NULL, PRIMARY KEY(id,version));
-        CREATE INDEX IF NOT EXISTS prompts_updated ON prompts(favorite DESC,updated_at DESC);
-        ''')
-        columns={r[1] for r in con.execute('PRAGMA table_info(prompts)')}
-        if any(key not in columns for key in EXTRA):
-            if con.execute('SELECT COUNT(*) FROM prompts').fetchone()[0]:
-                backup=sqlite3.connect(DATA/('maru_workbench.pre-v2-'+uuid.uuid4().hex[:8]+'.db'))
-                try:con.backup(backup)
-                finally:backup.close()
-            con.execute('BEGIN IMMEDIATE')
-            for key,default in EXTRA.items():
-                if key in columns:continue
-                val=default if isinstance(default,str) else json.dumps(default)
-                con.execute("ALTER TABLE prompts ADD COLUMN "+key+" TEXT NOT NULL DEFAULT '"+val+"'")
-        con.execute('PRAGMA user_version=2')
+    from backend.services.migrations import MigrationRunner, discover
+    from backend.services.storage import PROJECT
+    MigrationRunner(DatabaseFactory(DB), discover(PROJECT, {'prompt_library'})).require_current()
+
 def decode(row):
     r=dict(row)
     for k in JSON_FIELDS:r[k]=json.loads(r[k])
@@ -59,8 +45,8 @@ def decode(row):
     return r
 def get(ident,con=None):
     if con is None:
-        with connect() as db:return get(ident,db)
-    row=con.execute('SELECT * FROM prompts WHERE id=?',(ident,)).fetchone()
+        with repository().session() as db:return get(ident,db)
+    row=con.get_prompt((ident,)).fetchone()
     if not row:raise ValueError('Prompt not found')
     return decode(row)
 def clean(body):
@@ -88,15 +74,12 @@ def clean(body):
         if item.get('role') not in ('source_image','reference_image','wd14_scores','source_text','first_frame','last_frame','reference_video','generated_video'):raise ValueError('Invalid asset role')
     return r
 def write(con,record):
-    values=dict(record)
-    for k in JSON_FIELDS:values[k]=json.dumps(values[k],ensure_ascii=False)
-    columns=list(values)
-    con.execute('INSERT OR REPLACE INTO prompts('+','.join(columns)+') VALUES('+','.join('?' for _ in columns)+')',list(values.values()))
-    con.execute('INSERT INTO prompt_versions VALUES(?,?,?)',(record['id'],record['version'],json.dumps(record,ensure_ascii=False)))
+    con.write_record(record)
+
 def save(body):
     r=clean(body);now=dt.datetime.now(dt.timezone.utc).isoformat()
-    with connect() as con:
-        con.execute('BEGIN IMMEDIATE')
+    with repository().session() as con:
+        con.begin_write()
         if body.get('id'):
             old=get(body['id'],con)
             if body.get('version')!=old['version']:raise ValueError('他の編集で更新されています。再読込してください。')
@@ -109,7 +92,7 @@ def save(body):
     return r
 def search(body):
     # Parameter binding + literal substring search; all user-visible fields are included.
-    with connect() as con:rows=[decode(r) for r in con.execute('SELECT * FROM prompts ORDER BY favorite DESC,updated_at DESC')]
+    with repository().session() as con:rows=[decode(r) for r in con.list_prompts()]
     q=str(body.get('query','')).casefold()
     result=[]
     for r in rows:
@@ -118,27 +101,24 @@ def search(body):
         if body.get('tag') and body['tag'] not in r['tags']:continue
         if body.get('text_encoder') and body['text_encoder'] not in r['text_encoders']:continue
         result.append(r)
+    offset=max(0,int(body.get('offset',0)));limit=int(body.get('limit',-1))
+    result=result[offset:] if limit<0 else result[offset:offset+limit]
     return {'records':result,'suggestions':{'models':sorted({r['model'] for r in rows if r['model']}),
         'tags':sorted({t for r in rows for t in r['tags']}),'text_encoders':sorted({t for r in rows for t in r['text_encoders']})}}
 def reference(body):
-    try:raw=base64.b64decode(body.get('data',''),validate=True)
-    except Exception:raise ValueError('Invalid image encoding') from None
-    if not 0<len(raw)<=8*1024**2:raise ValueError('Reference image limit: 8 MiB')
-    try:
-        with Image.open(io.BytesIO(raw)) as im:
-            if im.format not in ('PNG','JPEG','WEBP') or im.width*im.height>20_000_000:raise ValueError('Unsupported / oversized reference')
-            im=ImageOps.exif_transpose(im).convert('RGBA');im.thumbnail((1024,1024))
-            name=uuid.uuid4().hex+'.png';im.save(ASSETS/name)
-    except OSError:raise ValueError('Invalid reference image') from None
-    return {'reference':name,'url':'/api/library/asset/'+name}
+    raw=uploads.decode_base64(body.get('data',''),8*1024**2)
+    preview=uploads.preview(raw,uploads.UploadPolicy(8*1024**2,20_000_000))
+    asset=assets_service().store_asset(preview,'prompt_assets','.png',source='prompt_library',role='reference_image',kind='derived')
+    return {'reference':asset['relative_path'],'url':'/api/library/asset/'+asset['relative_path']}
+
 def export(body):
     records=search({})['records'];ids=body.get('ids')
     if ids is not None:
         if not isinstance(ids,list):raise ValueError('ids must be an array')
         records=[r for r in records if r['id'] in ids]
     refs={r['reference'] for r in records if r['reference']}
-    with connect() as con:
-        history={r['id']:[json.loads(v[0]) for v in con.execute('SELECT record FROM prompt_versions WHERE id=? ORDER BY version',(r['id'],))] for r in records}
+    with repository().session() as con:
+        history={r['id']:[json.loads(v[0]) for v in con.versions_ascending((r['id'],))] for r in records}
     refs.update(v['reference'] for versions in history.values() for v in versions if v.get('reference'))
     refs.update(a['path'] for r in records for a in r['assets'])
     refs.update(a['path'] for versions in history.values() for v in versions for a in v.get('assets',[]))
@@ -163,7 +143,7 @@ def import_backup(body):
         raw=base64.b64decode(data,validate=True);total+=len(raw)
         if total>12*1024**2:raise ValueError('Asset import exceeds 12 MiB')
         target=uuid.uuid4().hex+Path(name).suffix
-        (ASSETS/target).write_bytes(raw);remap[name]=target
+        assets_service().store_asset(raw,'prompt_assets',Path(target).suffix,relative_path=target,source='library_import',role='imported');remap[name]=target
     prepared=[];now=dt.datetime.now(dt.timezone.utc).isoformat()
     for source in records:
         ident=uuid.uuid4().hex
@@ -177,7 +157,7 @@ def import_backup(body):
             v['assets']=[dict(a,path=remap[a['path']]) for a in v.get('assets',[])]
             r=clean(v)
             r.update(id=ident,version=index,created_at=str(source.get('created_at',now))[:100],updated_at=str(v.get('updated_at',now))[:100]);prepared.append(r)
-    with connect() as con:
+    with repository().session() as con:
         for r in prepared:write(con,r)
     return {'imported':len(records),'policy':'New IDs; existing records unchanged'}
 def action(body):
@@ -191,7 +171,7 @@ def action(body):
     if op=='import':return import_backup(body)
     if op=='history':
         get(body.get('id'))
-        with connect() as con:return [json.loads(r[0]) for r in con.execute('SELECT record FROM prompt_versions WHERE id=? ORDER BY version DESC',(body['id'],))]
+        with repository().session() as con:return [json.loads(r[0]) for r in con.versions_descending((body['id'],))]
     if op in ('favorite','duplicate'):
         record=get(body.get('id'))
         if op=='favorite':record['favorite']=bool(body.get('favorite'))
@@ -204,8 +184,8 @@ def asset(path):
     if match and (ASSETS/match[1]).is_file():return (ASSETS/match[1]).read_bytes(),mimetypes.guess_type(match[1])[0] or 'application/octet-stream'
 
 def studio(body,commit=False):
-    import workbench
-    job=workbench.read_job(body.get('job_id'));folder=workbench.job_dir(job['id'])
+    from backend.public import workbench
+    job=workbench.get_job(body.get('job_id'))
     target=body.get('target','');labels={'sdxl':'SDXL','pony':'Pony','flux':'FLUX','krea2':'Krea2','generic':'Generic'}
     if target not in labels:raise ValueError('Unknown target model')
     selected=body.get('selected_tags',[])

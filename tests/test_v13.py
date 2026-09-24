@@ -1,4 +1,5 @@
 """Library migration/assets and downloader mixed media/range regression. CDN is mocked."""
+from data_fixture import migrate
 import base64,io,json,sqlite3,sys,tempfile,time,threading,urllib.request,urllib.error
 from pathlib import Path
 from unittest.mock import patch
@@ -13,7 +14,7 @@ from backend.transport.http import Handler
 checks={}
 def check(key):checks[key]=True;print(key,flush=True)
 with tempfile.TemporaryDirectory(prefix='maru-v13-') as tmp:
-    root=Path(tmp);lib.DATA=root;lib.DB=root/'old.db';lib.ASSETS=root/'assets';wb.JOBS=root/'jobs'
+    root=Path(tmp);lib.DATA=root;lib.DB=root/'old.db';lib.ASSETS=root/'assets';wb.JOBS=root/'jobs';wb.ASSET_DB=lib.DB
     # Reproduce the actual pre-upgrade schema + legacy version history.
     old=dict(id='a'*32,title='Legacy',type='Image',model='FLUX',text_encoders=[],prompt='old',negative_prompt='',memo='',tags=[],favorite=False,reference=None,created_at='2026',updated_at='2026',version=1)
     with sqlite3.connect(lib.DB) as c:
@@ -21,8 +22,9 @@ with tempfile.TemporaryDirectory(prefix='maru-v13-') as tmp:
         v=dict(old);v['text_encoders']='[]';v['tags']='[]';c.execute('INSERT INTO prompts VALUES('+','.join('?' for _ in v)+')',list(v.values()))
         c.execute('CREATE TABLE prompt_versions(id TEXT,version INTEGER,record TEXT,PRIMARY KEY(id,version))');c.execute('INSERT INTO prompt_versions VALUES(?,?,?)',(old['id'],1,json.dumps(old)))
     c.close()
+    migrate(lib.DB)
     lib.init();assert lib.get(old['id'])['model']=='FLUX' and lib.get(old['id'])['model_type']==''
-    assert list(root.glob('*.pre-v2-*.db'));lib.import_backup({'backup':lib.export({'ids':[old['id']]})});check('legacy_migration_backup_and_export_roundtrip')
+    assert (root/'old.before.db').is_file();lib.import_backup({'backup':lib.export({'ids':[old['id']]})});check('legacy_migration_backup_and_export_roundtrip')
     b=io.BytesIO();Image.new('RGB',(320,180),'blue').save(b,'PNG');raw=b.getvalue()
     job=wb.upload({'name':'test-source.png','data':base64.b64encode(raw).decode()})
     job['analyses']=[{'output':'Blue rectangle'}];wb.save_job(job)

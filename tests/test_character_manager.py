@@ -1,4 +1,5 @@
 """Phase A deterministic tests in an isolated copy of the shared SQLite layout."""
+from data_fixture import migrate
 import base64,json,sys,tempfile
 from pathlib import Path
 from PIL import Image
@@ -6,6 +7,7 @@ P=Path(__file__).resolve().parents[1];sys.path.insert(0,str(P/'webui'))
 import character_manager as cm,prompt_library as lib
 with tempfile.TemporaryDirectory(prefix='maru-character-') as directory:
     root=Path(directory);lib.DATA=root;lib.DB=root/'maru_workbench.db';lib.ASSETS=root/'prompt_assets';cm.ASSETS=root/'characters'
+    cm.DB=lib.DB;migrate(lib.DB)
     cm.init();lib.init()
     c=cm.save_character(dict(name='Princess A',description='QA sample',tags=['princess','fantasy'],notes='Test'))
     cid=c['id'];assert len(cid)==32 and c['main_reference_id'] is None

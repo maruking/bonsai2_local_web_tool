@@ -1,4 +1,5 @@
 """Local HTTP checks. Records use an isolated SQLite DB; no AI model downloads."""
+from data_fixture import migrate
 import base64, io, json, sys, tempfile, time, urllib.error, urllib.request, zipfile
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -42,7 +43,7 @@ for invalid in [{'ids':[image['id']],'operation':'resize','width':99999,'height'
 record('limits',True)
 assert api('/api/status')['bonsai']=='OFF';record('cpu_utilities_bonsai_off',True)
 with tempfile.TemporaryDirectory(prefix='maru-library-test-') as temp:
-    library.DATA=Path(temp);library.DB=Path(temp)/'test.db';library.ASSETS=Path(temp)/'assets';library.init()
+    library.DATA=Path(temp);library.DB=Path(temp)/'test.db';library.ASSETS=Path(temp)/'assets';migrate(library.DB);library.init()
     ref=library.reference({'data':base64.b64encode(raw).decode()})
     source=dict(title='QA Princess',type='Image',model='Custom Model',text_encoders=['CLIP','T5'],prompt='blue castle',negative_prompt='noise',memo='memo-key',tags=['castle','night'],reference=ref['reference'])
     r=library.save(source);original=dict(r);r['prompt']='golden castle';r=library.save(r);assert r['version']==2
