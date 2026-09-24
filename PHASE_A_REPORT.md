@@ -1,6 +1,57 @@
 # Phase A report — 2026-09-23
 
-## Phase A-3 — Workflow Library（2026-09-24、現行状態）
+## Phase A-4 — Model Registry（2026-09-24）
+
+03 LIBRARYに独立Model Registry Featureを追加。R4 / SB / GDを設定し、正本はFilesystem、既存PowerShellによるMaintenance結果を共有DBのFeature-owned tablesへ投影する。DB即時表示＋背景Quick、明示Full、Directory Tree、検索filter/sort、Model詳細、重複、Archive診断、Run History、Storage Settingsを実装。Modelファイルの移動・削除・Archiveは行わない。
+
+既存BATと正式PS入口を保持し、複数Storage・出力分離・UTF-8・差分hash・同サイズ別名候補の照合を拡張した。Workflow参照のfilename一致と一致行数の意味を維持し、各資料を一度読む実装へ改善。GDはmetadata only。既存ComfyUI guardを尊重し、WorkbenchによるComfyUI停止なし。Bonsai OFF、GPU leaseなし、新packageなし。
+
+Workflow ownerの公開serviceからModel参照を取得し、Model-owned relation tableで照合。Required Models / Used By Workflowsの双方向移動と、動的models Search Providerから詳細遷移を実画面で検証。中央Shell/Search/app.pyのModel固有分岐は追加していない。bootstrapの変更は汎用public_services registryのみ。
+
+検証: Model Registry 6、Workflow 5、Stage 6 12、Registry Architecture 11、Data Services 17、Frontend Python 4 / Node 7、計62件が通過。隔離fixtureで別名同hash・同名別hash、hash失効、Alias/manual metadata保持、Last Usedの由来、offline cache、消失判定、取消transaction、既存PowerShellのQuick/Full、BAT単独実行、CLI Pinned反映、2回目Fullでhash再計算なしを検証した。Stage 6の仮Search Providerテストも中央固有変更なしで通過。実FullのJob Serviceによる取消も確認した。
+
+保全: 開始前DBの既存業務行を保持。Workflow表示による通常のlast_seen/scan state更新のみ比較対象から区別した。元Workflow103ファイル・既存Asset224ファイル・既存CLI出力27ファイルのSHA-256一致。Model原本R4 106 / SB 219 / GD 0ファイルのパス・サイズ・mtime一致。全Model bytesの前後hash比較は実施していない。DB integrity ok、FK違反0。再実行可能なread-only auditはscripts/verify_phase_a4_data.py、結果はresults/phase-a4-data-verification.json。
+
+初期検証時のUTF-8取込失敗、改善前usage処理の取消、ユーザー指示による最終Full取消は履歴として保持。実データFullは途中で停止したため、重複・Archive判定は未検証。直近のadapter（scan_status取込・新しいCLI CSV優先）とGlobal Search snippet修正はサーバー再起動後に有効になる。再起動＋Quickの一括操作が自動承認レビューで拒否されたため、追加実行せず停止した。
+
+仕様・制限・rollback: [MODEL_REGISTRY.md](MODEL_REGISTRY.md)。開始前backupはC:\Users\maruk\Models\Bonsai-demo\backups\phase-a-4-20260924-204348、復元基準はPhase A-3 commit 0415179。外部Maintenance修正の再現用diffはscripts/model_maintenance_integration.patch。Phase Bには進めない。
+
+### 最終報告（ユーザー指示により実データSHA-256工程をスキップ）
+
+| # | 項目 | 結果 |
+|---|---|---|
+|1|Phase A-4|部分成功。機能実装と隔離試験は完了、実データFull検証はユーザー指示で取消|
+|2|R4|AVAILABLE、104 locations|
+|3|SB|AVAILABLE、183 locations。指定どおりZ:\models|
+|4|GD|AVAILABLE、0件。指定Modelsフォルダーは空、metadata only|
+|5|総数|287 locations / 仮Identity 287。hash統合前|
+|6|Type|checkpoint 47、clip 4、controlnet 12、diffusion_model 30、other 50、lora 78、text_encoder 26、unet 16、vae 13、ipadapter 9、upscale_model 2|
+|7|Family|anima 47、flux1 2、Illustrious 5、noob 6、UNKNOWN 152、krea2 27、illustrious 5、cap 3、zero123plus-v1.2 15、sdxlInpaintingWorkflowWith_v10 1、models 15、u147 3、faceID/illustration/isadora/MINIMAX/mint_girl/bbox 各1。Folder由来の表記を保持|
+|8|Size|1,282,402,124,549 bytes（1194.33 GiB）。重複を含むlocations合計|
+|9|Last Used|DB取込済み0/287。途中生成のusage CSVにはWorkflow参照日時104件、実行履歴0件。Full未完了のため未反映|
+|10|Workflow Match|350参照のうちFOUND 243、MULTIPLE 40|
+|11|Missing|67参照。重複を除いたModel種類数ではない|
+|12|Duplicate|未検証。画面0はhash取得0件であり、重複なしを意味しない|
+|13|Archive Candidate|未検証。画面0はFull未完了のため|
+|14|BAT|既存run_model_maintenance.batと正式PS入口を再利用。単独BATを隔離fixtureで検証|
+|15|Canonical Source|ModelはFilesystem、Storageはconfig、scan/判定は既存PS、DBは検索用Projection＋手動metadata|
+|16|Quick|実データ成功。metadataのみ、hashなし。最終コードの実サーバー再起動後再確認は未実施|
+|17|Full|隔離fixture成功。実データはJob 45493469004e4e779b5dc5c62846df55をCANCELLEDとして終了|
+|18|History|成功・失敗・取消、対象・時間・件数・前回差分・出力先を保持|
+|19|Search|Realtime、Storage/Type/Family、Directory Tree、日付/使用有無/重複/Archive、pagination/sort|
+|20|Global Search|models ProviderとDetail遷移を確認。補強したsnippetは次回サーバー起動から有効|
+|21|Bonsai/VRAM|OFF、GPU Lease 0。Model処理はCPU/I/O|
+|22|原Model|変更処理0。325ファイルのパス・size・mtime一致。全原本bytes前後hash比較は未実施|
+|23|既存データ|業務行保持、Workflow103・Asset224・旧CLI出力27のSHA一致、FK異常0、integrity ok|
+|24|Package|新規導入0|
+|25|Known Issues|実データFull未検証、hash未取得の同名はMULTIPLE、GD内容非読取、実行履歴なし、補助JSONも件数に含む。大規模在庫の性能は未測定|
+|26|Phase A判定|A-4実装は完了。実データFull受入検証は保留|
+|27|Phase B|開始しない。基盤は用意済み、保留検証を明示したうえで別途判断|
+|28|Backup/rollback|phase-a-4-20260924-204348。詳細はMODEL_REGISTRY.mdのRollback参照|
+
+以後のFullは必要時にユーザーが既存BATで実行できる。BATはWorkbench非依存で、Codexを待機させる必要はない。BAT実行では既存CLI出力を更新し、Workbench DBへの反映は別途必要。自動Fullは実装していない。
+
+## Phase A-3 — Workflow Library（2026-09-24、当時の状態）
 
 **成功。** 03 LIBRARYに独立Featureを追加し、ComfyUI Workflow正本フォルダーを読取り専用で初回取り込みした。全JSON 180件のうちComfyUI UI Workflow 103件を解析し、別用途の有効なsidecar JSON 77件を除外。WorkflowのParse Error 0、READY 103、MISSING 0。Workflowを含むフォルダー11、Model参照350、LoRA参照93、Custom/Unknown Node種類244、Node実体2832。実ファイルはUI形式103件で、API形式は隔離fixtureで検証した。
 

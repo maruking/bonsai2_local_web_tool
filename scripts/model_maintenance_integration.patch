@@ -1,0 +1,138 @@
+--- a/scripts/_common.ps1
++++ b/scripts/_common.ps1
+@@ -1,0 +2 @@
++[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+@@ -18,0 +20,5 @@
++    if ($config.storage_catalog_path -and (Test-Path -LiteralPath $config.storage_catalog_path)) {
++        $catalog = Get-Content -LiteralPath $config.storage_catalog_path -Raw -Encoding UTF8 | ConvertFrom-Json
++        $config.model_roots = @($catalog.storages | ForEach-Object { [pscustomobject]@{Path=$_.path;StorageCode=$_.code;StorageTier=$_.tier;DefaultStatus=$(if ($_.tier -eq "ACTIVE") { "ACTIVE" } else { "COLD" })} })
++        $config.metadata_only_storage_codes = @($catalog.storages | Where-Object metadata_only | ForEach-Object code)
++    }
+@@ -29,0 +36 @@
++    $null = Get-Config
+--- a/scripts/scan_models.ps1
++++ b/scripts/scan_models.ps1
+@@ -22,0 +23,2 @@
++    if ($config.model_roots) { $roots = @($config.model_roots) }
++
+@@ -23,0 +26 @@
++    $scanStates = New-Object System.Collections.Generic.List[object]
+@@ -25,0 +29 @@
++            $scanStates.Add([pscustomobject]@{StorageCode=$root.StorageCode;Path=$root.Path;Availability="OFFLINE"})
+@@ -34,0 +39 @@
++                StorageCode = $root.StorageCode
+@@ -49,0 +55 @@
++        $scanStates.Add([pscustomobject]@{StorageCode=$root.StorageCode;Path=$root.Path;Availability="AVAILABLE"})
+@@ -50,0 +57 @@
++    ConvertTo-Json -InputObject @($scanStates.ToArray()) | Set-Content -LiteralPath (Join-Path $script:DataDir "scan_status.json") -Encoding UTF8
+@@ -53 +60,2 @@
+-    $rows | Sort-Object StorageTier, ModelType, FileName, CurrentPath | Export-Csv -LiteralPath $out -NoTypeInformation -Encoding UTF8
++    if ($rows.Count -gt 0) { $rows | Sort-Object StorageTier, ModelType, FileName, CurrentPath | Export-Csv -LiteralPath $out -NoTypeInformation -Encoding UTF8 }
++    else { Export-EmptyCsv -Path $out -Headers @("StorageCode","ModelID","ModelName","ModelType","FileName","CurrentPath","RootPath","RelativePath","SizeBytes","SizeGB","ModifiedTimestampUtc","StorageTier","DefaultStatus","LastChecked") }
+--- a/scripts/scan_model_usage.ps1
++++ b/scripts/scan_model_usage.ps1
+@@ -28,0 +29,26 @@
++    # Preserve Select-String SimpleMatch's case-insensitive matching-line count,
++    # but read each source once instead of once for every registered model.
++    $usageById = @{}
++    foreach ($model in $models) {
++        $usageById[$model.ModelID] = [pscustomobject]@{ Count=0; Paths=(New-Object 'System.Collections.Generic.List[string]'); Latest=$null }
++    }
++    $processed = 0
++    foreach ($workflow in $workflowFiles) {
++        try { $text = [System.IO.File]::ReadAllText($workflow.FullName) }
++        catch { Write-Host "SKIP unreadable workflow: $($workflow.FullName)"; continue }
++        $lines = $null
++        foreach ($model in $models) {
++            if ($text.IndexOf($model.FileName, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
++            if ($null -eq $lines) { $lines = $text -split '\r?\n' }
++            $count = 0
++            foreach ($line in $lines) {
++                if ($line.IndexOf($model.FileName, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $count++ }
++            }
++            $usage = $usageById[$model.ModelID]
++            $usage.Count += $count
++            $usage.Paths.Add($workflow.FullName)
++            if ($null -eq $usage.Latest -or $workflow.LastWriteTimeUtc -gt $usage.Latest) { $usage.Latest = $workflow.LastWriteTimeUtc }
++        }
++        $processed++
++        if (($processed % 25) -eq 0) { Write-Host "Workflow sources checked: $processed / $($workflowFiles.Count)" }
++    }
+@@ -30,9 +56 @@
+-        $matches = @()
+-        if ($workflowFiles.Count -gt 0) {
+-            $matches = @(Select-String -LiteralPath ($workflowFiles | Select-Object -ExpandProperty FullName) -SimpleMatch -Pattern $model.FileName -ErrorAction SilentlyContinue)
+-        }
+-        $paths = @($matches | Select-Object -ExpandProperty Path -Unique)
+-        $latest = $null
+-        if ($paths.Count -gt 0) {
+-            $latest = ($workflowFiles | Where-Object { $paths -contains $_.FullName } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc.ToString("o")
+-        }
++        $usage = $usageById[$model.ModelID]
+@@ -44,2 +62,2 @@
+-            LastReferencedInWorkflow = if ($latest) { $latest } else { "" }
+-            WorkflowReferenceCount = $matches.Count
++            LastReferencedInWorkflow = if ($usage.Latest) { $usage.Latest.ToString("o") } else { "" }
++            WorkflowReferenceCount = $usage.Count
+@@ -48 +66 @@
+-            ReferenceFiles = ($paths -join "; ")
++            ReferenceFiles = ($usage.Paths -join "; ")
+--- a/scripts/scan_duplicates.ps1
++++ b/scripts/scan_duplicates.ps1
+@@ -35 +35,6 @@
+-        $sha = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
++        $stream = [System.IO.File]::OpenRead($path)
++        $algorithm = [System.Security.Cryptography.SHA256]::Create()
++        try { $sha = ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace("-", "") }
++        finally { $stream.Dispose(); $algorithm.Dispose() }
++        $after = Get-Item -LiteralPath $path
++        if ($after.Length -ne $item.Length -or $after.LastWriteTimeUtc -ne $item.LastWriteTimeUtc) { Write-Host "SKIP changed during hashing: $path"; return "" }
+@@ -46 +51,3 @@
+-    $candidateGroups = @($modelFiles | Group-Object FileName, SizeBytes | Where-Object { $_.Count -gt 1 })
++    $hashableFiles = @($modelFiles | Where-Object { $_.StorageCode -notin @($config.metadata_only_storage_codes) })
++    $candidateGroups = @($hashableFiles | Group-Object FileName, SizeBytes | Where-Object { $_.Count -gt 1 })
++    if ($config.hash_candidate_group_by_size) { $candidateGroups = @($hashableFiles | Group-Object SizeBytes | Where-Object { $_.Count -gt 1 }) }
+--- a/scripts/build_model_registry.ps1
++++ b/scripts/build_model_registry.ps1
+@@ -18,0 +19,2 @@
++    $hashByPath = @{}
++    foreach ($h in (Import-CsvIfExists -Path (Join-Path $script:DataDir "hash_cache.csv"))) { $hashByPath[$h.Path] = $h }
+@@ -48 +50 @@
+-            SHA256 = if ($existing) { $existing.SHA256 } else { "" }
++            SHA256 = if ($hashByPath.ContainsKey($m.CurrentPath) -and $hashByPath[$m.CurrentPath].FileSize -eq $m.SizeBytes -and $hashByPath[$m.CurrentPath].ModifiedTimestampUtc -eq $m.ModifiedTimestampUtc) { $hashByPath[$m.CurrentPath].SHA256 } else { "" }
+@@ -58 +60 @@
+-            DuplicateOf = if ($duplicateOfByPath.ContainsKey($m.CurrentPath)) { $duplicateOfByPath[$m.CurrentPath] } elseif ($existing) { $existing.DuplicateOf } else { "" }
++            DuplicateOf = if ($duplicateOfByPath.ContainsKey($m.CurrentPath)) { $duplicateOfByPath[$m.CurrentPath] } else { "" }
+--- a/config/model_management.config.json
++++ b/config/model_management.config.json
+@@ -30,2 +30,27 @@
+-  "google_drive_streaming_note": "Do not recursively hash or force-download Google Drive streaming files during routine maintenance."
+-}
++  "google_drive_streaming_note": "Do not recursively hash or force-download Google Drive streaming files during routine maintenance.",
++  "model_roots": [
++    {
++      "Path": "C:\\Users\\maruk\\AppData\\Local\\Comfy-Desktop\\ComfyUI-Shared\\models",
++      "StorageCode": "R4",
++      "StorageTier": "ACTIVE",
++      "DefaultStatus": "ACTIVE"
++    },
++    {
++      "Path": "Z:\\models",
++      "StorageCode": "SB",
++      "StorageTier": "COLD",
++      "DefaultStatus": "COLD"
++    },
++    {
++      "Path": "G:\\マイドライブ\\★maru_Archive\\Surface\\Models",
++      "StorageCode": "GD",
++      "StorageTier": "DEEP_COLD",
++      "DefaultStatus": "COLD"
++    }
++  ],
++  "metadata_only_storage_codes": [
++    "GD"
++  ],
++  "hash_candidate_group_by_size": true,
++  "storage_catalog_path": "C:\\Users\\maruk\\Models\\Bonsai-demo\\projects\\bonsai2-poc\\config\\storage\\model_registry.json"
++}
+\ No newline at end of file

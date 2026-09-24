@@ -1,0 +1,7 @@
+{
+ "id":"model_registry","version":"1.0.0","manifest_version":1,"name":"Model Registry","section":"library","order":50,"page_route":"/models",
+ "frontend":{"entry":"features/model_registry/frontend/entry.js","template":"features/model_registry/frontend/view.html","style":["features/model_registry/frontend/style.css"],"mode":"esm"},
+ "api_prefix":"/api/model_registry","backend_entry":"features/model_registry/backend.py","vram":"none",
+ "operations":{"browse":{"vram":"none"},"refresh":{"vram":"none"},"maintenance":{"vram":"none"},"edit":{"vram":"none"}},
+ "provides":["model_registry"],"requires":["workflow_library"],"optional":[],"default_enabled":true
+}

@@ -7,7 +7,7 @@ from backend.services.job_context import JobCancelled,JobInterrupted
 
 class WorkflowService:
  def __init__(self,database,config_path):
-  self.repository=WorkflowRepository(database);self.config_path=Path(config_path);self.lock=threading.Lock()
+  self.repository=WorkflowRepository(database);self.config_path=Path(config_path);self.lock=threading.Lock();self.change_listeners=[]
  def config(self):return json.loads(self.config_path.read_text(encoding='utf-8'))
  def root(self):return Path(self.config()['path']).resolve()
  def status(self):return self.repository.status()
@@ -52,6 +52,7 @@ class WorkflowService:
    ctx.check();before=self.repository.status()['counts'].get('MISSING',0);self.repository.missing(seen);after=self.repository.status()['counts'].get('MISSING',0);counts['missing']=after
    counts.update(finished_at=time.time(),json_files=len(files),workflow_seen=len(seen),ignored_hashes=ignored)
    self.repository.state(counts)
+   for listener in self.change_listeners:listener()
    return {k:v for k,v in counts.items() if k!='ignored_hashes'}
   finally:self.lock.release()
  def raw(self,ident,offset=0):

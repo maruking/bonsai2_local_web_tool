@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-24。**Architecture Migration Stage 0〜6とPhase A-3 Workflow Libraryを実装済み。実Archive資料でのRAG品質評価とVector導入は未実施。**
+更新日: 2026-09-24。**Architecture Migration Stage 0〜6、Phase A-3 Workflow Library、Phase A-4 Model Registryを実装。実Archive資料でのRAG品質評価とVector導入は未実施。**
 
 ## 技術構成
 
@@ -8,7 +8,7 @@
 |---|---|
 | Frontend | HTML / CSS / vanilla JavaScript、native ES Modules、Registry Navigation、hash router。React/Vue/TypeScript/build工程なし |
 | Backend | Python、標準http.server、Modular Monolith、Feature RegistryとFeature Router |
-| 永続化 | SQLite共有Workbench DB（Prompt / Character / Chat / Jobs / Knowledge / Workflow）。旧chats.sqlite3は読取り専用保管 |
+| 永続化 | SQLite共有Workbench DB（Prompt / Character / Chat / Jobs / Knowledge / Workflow / Model Registry）。旧chats.sqlite3は読取り専用保管 |
 | 推論 | 既存llama.cpp/Bonsai。必要時Auto Load、既存Auto Unload |
 | Runtime | 共通Runtime Lease / GPU Resource Manager / SQLite永続Job / bounded worker |
 | 公開範囲 | 127.0.0.1のみ。bonsai_local.netはloopback port 80のAlias Bridge |
@@ -84,7 +84,7 @@ Image → Video Promptは画像観察→編集可能Motion Plan→JSON presetに
 - Stage 5完了: 共通Runtime lease/Job Queue/worker/telemetry。
 - Stage 6完了: Search Provider、Chat共有DB統合、Archive RAG、不要adapter削除と残存分類。
 
-Stage 6移行後、Phase A-3でWorkflow Libraryを追加。Phase A-4 Model Registryには進んでいない。移行経緯は `architecture-plan.md`、Baselineは `MIGRATION_BASELINE.md`、Workflow運用は [WORKFLOW_LIBRARY.md](WORKFLOW_LIBRARY.md)。
+Stage 6移行後、Phase A-3でWorkflow Library、Phase A-4でModel Registryを追加。Phase Bには進んでいない。移行経緯は `architecture-plan.md`、Baselineは `MIGRATION_BASELINE.md`、Workflow運用は [WORKFLOW_LIBRARY.md](WORKFLOW_LIBRARY.md)。
 
 ## Stage 3 Frontend contract（2026-09-24）
 
@@ -147,3 +147,11 @@ Chatは承認済み明示移行で29 chats / 56 messagesの全列・IDをコピ�
 `features/workflow_library/` がComfyUI Workflow JSONの読取り、UI/API形式Parser、SQLite Repository、背景I/O Job、Search Provider、画面を所有。正本は `C:\Users\maruk\Documents\ComfyUI\user\default\workflows`。原本は読取り専用で、構造化結果と手動メタデータのみ共有DBの `workflows` / `workflow_models` / `workflow_nodes` / `workflow_scan_state` に保存する。Stage 4 Migration Runnerで `workflow_library/001` を適用する。
 
 画面は03 LIBRARYに登録され、DBから先に表示してから必要時に差分scanする。SHA-256で変更検出し、消失ファイルはMISSING、壊れたJSONはファイル単位PARSE_ERRORとして保持。Unique hashによる移動・renameではIDを維持。未知Nodeは記録し、Model参照はファイル名・種別・出典Node・将来のRegistry ID欄を持つ。Prompt/Character IDの関連付けはWorkflow側の手動メタデータで準備し、既存レコードを変更しない。Global SearchへProvider登録し、中央Search Serviceに固有分岐を追加しない。Workflow JSONをRAGへ投入しない。バイナリ/Preview資産を作らないため既存Asset台帳は変更しない。詳細とrollbackは [WORKFLOW_LIBRARY.md](WORKFLOW_LIBRARY.md)。
+
+## Phase A-4 Model Registry（2026-09-24）
+
+`features/model_registry/` が既存Maintenance adapter、Repository、Storage availability、Model/Location identity、Workflow照合、Frontendを所有。`config/storage/model_registry.json` がR4/SB/GDのpathとtierを管理し、Storage Serviceで解決する。既存外部 `model_management` のBAT/PowerShellを正本Scannerとして再利用。Quickはmetadata scan、Fullは明示的なI/O JobでWorkflow参照・差分hash・既存Archive判定まで実行し、CSVを共有DBへ取込む。GD Streamingファイルをhash/downloadしない。OFFLINEで古いLocationをMISSINGへ変更しない。
+
+`model_registry/001` はModel専用6テーブルを追加。Model identityとLocationを分け、hash未確認の仮Identityは同名だけで統合しない。ModelのmtimeとLast Usedは別項目。Workflow文中の参照日はWORKFLOW_REFERENCE/MEDIUMであり実行証拠ではない。Archiveは既存criteriaの診断のみで、ファイル操作ボタンは設けない。
+
+汎用 `Application.public_services` にowner公開契約を登録。Workflow Libraryの公開serviceが参照を返し、Model側だけが照合表を書き込む。Workflow Detail→Model、Model Detail→WorkflowのnavigationとRequired Models表示を接続。Global Searchの `models` Providerは一般DTOに絶対パスを含めない。中央Search Service/Shell/app.pyにModel固有ifを追加しない。詳細な正本・CLI互換・制限・rollbackは [MODEL_REGISTRY.md](MODEL_REGISTRY.md)。

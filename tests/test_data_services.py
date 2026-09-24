@@ -88,6 +88,7 @@ class DataTests(unittest.TestCase):
         (folder/'001.sql').write_text(sql,encoding='utf-8')
         return discover(self.root)
     def test_migration_failure_rolls_back_schema_and_ledger_then_recovers(self):
+        existing=self.db.migration_state()
         migrations=self.fixture_migration('CREATE TABLE fixture_owned(id TEXT PRIMARY KEY);\n')
         class FailingDatabase(DatabaseFactory):
             @contextmanager
@@ -102,8 +103,9 @@ class DataTests(unittest.TestCase):
             self.assertIsNone(con.execute("SELECT owner FROM schema_migrations WHERE owner='fixture'").fetchone())
         self.assertTrue((self.root/'failure-plan.json').is_file());self.assertTrue((self.root/'failure-backup.db').is_file())
         MigrationRunner(self.db,migrations).apply(self.root/'retry.json',self.root/'retry.db')
-        self.assertEqual(self.db.migration_state()[-1]['revision'],'002') # existing owners also remain
-        self.assertTrue(any(x['owner']=='fixture' for x in self.db.migration_state()))
+        current=self.db.migration_state()
+        self.assertTrue(all(row in current for row in existing))
+        self.assertTrue(any(x['owner']=='fixture' and x['revision']=='001' for x in current))
     def test_fk_violation_stops_without_repair(self):
         with self.db.connect() as con:
             con.execute('PRAGMA foreign_keys=OFF')

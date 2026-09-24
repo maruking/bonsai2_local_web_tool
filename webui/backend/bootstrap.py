@@ -34,6 +34,7 @@ class Application:
     shutdown_token: str = field(default_factory=lambda: secrets.token_urlsafe(32))
     _legacy: dict = field(default_factory=dict)
     capability_providers: dict = field(default_factory=dict)
+    public_services: dict = field(default_factory=dict)
 
     def require_feature(self, ident):
         if not any(f.id == ident and f.status == 'enabled' for f in self.registry.features):
