@@ -49,3 +49,15 @@ Overview、Models、Directory Tree、Duplicates、Archive Candidates、Maintenan
 ## 今回の検証状態
 
 ユーザーの利用量節約の指示で実データFullのSHA-256工程を取り消した。Quickで287 locationsを登録済み。Duplicate / Archive件数は未検証で、0表示は「該当なし」の証拠ではない。Fullは必要時に既存BATから単独実行可能で、Codexの継続待機は不要。実サーバーへの最終修正反映には次回Workbench再起動が必要。詳細な28項目報告はPHASE_A_REPORT.md。
+
+## 2026-09-25: ネットワーク読み取り失敗からの再開
+
+実BATの2026-09-24 22:24:50のログで、Z:上のwan2.2 ModelをComputeHash中にnetwork path not foundで停止したことを確認。回線・共有先スリープ等の物理原因は未特定。旧scriptは最後にまとめてhash cacheを保存していたため、この実行の途中計算結果は残っていない（既存cacheはヘッダーのみ）。
+
+既存scan_duplicates.ps1を修正し、1ファイル成功ごとに一時CSVからhash_cache.csvを置換保存する。読み取り失敗は対象pathと再開手順を含むエラーで停止し、未完成の重複レポートを発行しない。再実行ではsize/mtimeが一致する完了済みhashを再利用する。原Modelへの書き込み、ネットワーク設定変更、自動再試行は行わない。
+
+小さな2ファイルの隔離テストで2件目にIOExceptionを注入し、1件目cache保持、従来report保持、再実行で1件目hash省略・2件目計算、重複report完成、原本保持を確認。実ModelハッシュとFull Maintenanceは再実行していない。
+
+適用済み差分: scripts/model_hash_recovery.patch（model_maintenance_integration.patchの後に適用する差分）。修正前backup: C:\Users\maruk\Models\Bonsai-demo\backups\model-hash-recovery-20260925-052814\scan_duplicates.ps1。
+
+★maru Z:\modelsとエラー対象ファイルへアクセスできることを確認し、共有先PCが処理中にスリープしない状態で、ComfyUI終了後に既存run_model_maintenance.batを再実行してください。今回未保存だった分は再計算になりますが、修正後の完了分は以後の再実行で再利用できます。
