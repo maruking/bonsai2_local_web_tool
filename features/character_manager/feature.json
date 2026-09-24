@@ -1,0 +1,47 @@
+{
+  "id": "character_manager",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Character Manager",
+  "section": "image_video",
+  "order": 40,
+  "page_route": "/character",
+  "frontend": {
+    "entry": "webui/static/characters.js",
+    "style": [
+      "webui/static/characters.css"
+    ],
+    "template": "webui/static/index.html",
+    "mode": "legacy-classic"
+  },
+  "api_prefix": "/api/characters",
+  "backend_entry": "features/character_manager/backend.py",
+  "vram": "conditional",
+  "operations": {
+    "browse": {
+      "vram": "none"
+    },
+    "edit": {
+      "vram": "none"
+    },
+    "coverage": {
+      "vram": "none"
+    },
+    "prompt": {
+      "vram": "none"
+    },
+    "analyze": {
+      "vram": "required",
+      "runtime": "bonsai"
+    }
+  },
+  "provides": [
+    "character_manager"
+  ],
+  "requires": [
+    "prompt_library",
+    "workbench"
+  ],
+  "optional": [],
+  "default_enabled": true
+}

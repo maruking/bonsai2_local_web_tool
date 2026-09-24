@@ -1,0 +1,15 @@
+"""Owner: image_tools. Legacy service adapter; remove facade in Stage 4.
+Router contains only request mapping and service calls.
+"""
+from backend.core.routing import Route
+
+
+def routes(context):
+    service = context.legacy('image_tools', initialize=True)
+    context.capability_providers['image_models'] = lambda: any(m['ready'] for m in service.invoke('registry')['models'])
+    return [Route('GET', '/api/utilities/info', lambda b, p: dict(images=service.invoke('registry'),
+                library={k:v for k,v in service.invoke('config').items() if k.startswith('library_')})),
+            Route('GET', r'/api/images/job/([a-f0-9]{32})', lambda b, p: service.invoke('load', p[0])),
+            Route('GET', r'(/api/images/file/.+)', lambda b, p: service.asset(p[0])),
+            Route('POST', '/api/images/upload', lambda b, p: service.invoke('upload', b), 34_000_000),
+            Route('POST', '/api/images/process', lambda b, p: service.invoke('submit', b, context.runtime))]

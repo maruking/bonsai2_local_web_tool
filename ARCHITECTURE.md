@@ -1,21 +1,80 @@
-# MARU Local AI Workbench — Phase A architecture
+# MARU Local AI Workbench — Architecture
 
-## Phase A-2: Image → Video Prompt
+更新日: 2026-09-24。**Architecture Migration Stage 0〜2実装済み。Stage 3以降は未着手・追加承認待ち。**
 
-`webui/video_prompt.py` separates image observations, editable Motion Plan, and config-driven target rendering. The independent `video-prompt.js` / `.css` panel is under 02 IMAGE / VIDEO. Only its Analyze action calls the existing `workbench.completion`; all other video-prompt operations remain CPU-only and use the existing Manager/Auto Unload lifecycle.
+## 技術構成
 
-Shared infrastructure: `source-upload.js` and `workbench.upload` serve Image → Prompt and Image → Video Prompt. `prompt_assets.save_with_job` copies original/preview/optional WD14 assets and delegates to the existing versioned Prompt Library for both modules. `character_manager.prompt_relation` resolves current authoritative LOCK attributes and explicit Reference ownership; `reference_job` passes those relations through the same upload/job storage. No image similarity search, additional model runtime, or additional DB was added.
+| 層 | 現在の構成 |
+|---|---|
+| Frontend | HTML / CSS / vanilla JavaScript。既存classic scriptを維持。React/Vue/TypeScript/build工程なし |
+| Backend | Python、標準http.server、Modular Monolith、Feature RegistryとFeature Router |
+| 永続化 | SQLite共有Workbench DB＋既存chats.sqlite3。今回schema変更・DB統合なし |
+| 推論 | 既存llama.cpp/Bonsai。必要時Auto Load、既存Auto Unload |
+| Runtime | 抽出した単一Manager。共通lease/永続Job QueueはStage 5の将来案 |
+| 公開範囲 | 127.0.0.1のみ。bonsai_local.netはloopback port 80のAlias Bridge |
 
-`config/video_prompt_presets/*.json` supplies templates, negative support, duration notes and source/version provenance. New dialects require preset files, not planner changes. Library `Video` records store editable analysis, the complete plan/timeline, preset snapshot, character/reference relations and extensible video metadata; asset copies survive original job removal. Saved records can be reopened in the video panel or edited/versioned in the existing Library with Bonsai OFF. See `IMAGE_TO_VIDEO_PROMPT.md` for fields and limitations.
+## 配置と責務
 
-The Web UI runs in the dedicated project venv on `127.0.0.1:8765`. Bonsai/llama.cpp is loaded only by inference actions. Character CRUD, reference copying, coverage, dataset counts, and deterministic prompt assembly run while Bonsai is OFF.
+```text
+webui/app.py                     既存launcher互換の5行の入口
+webui/backend/bootstrap.py       組立てとserver起動/終了
+webui/backend/core/              Config、Registry、Route契約、Core routes
+webui/backend/transport/         HTTP policy / JSON / body上限 / Range / Alias
+webui/backend/services/          Chat、既存Runtime、DB factory、静的ファイル
+webui/backend/repositories/      Chat SQL（既存DB）
+webui/backend/adapters/          Windows process / GPU / metrics
+webui/backend/compatibility/     LegacyService / 依存注入 / benchmark Monitor
+features/<id>/feature.json       Feature metadata
+features/<id>/backend.py         Feature Router → 公開Service/legacy facade
+config/features.json            enabled上書き。変更後は再起動
+webui/*.py                      既存機能実装。Stage 4までは物理移動を強制しない
+webui/static/                   既存classic Frontend。そのまま
+```
 
-`webui/character_manager.py` owns Character records, attributes, references, methods, analysis proposals, coverage, and the Character → Prompt bridge. It uses the existing `C:\Users\maruk\Models\Bonsai-demo\data\maru_workbench.db`; no separate DB. New tables: `characters`, `character_attributes`, `character_references`, `character_methods`, `character_dataset_items`, `character_analyses`. Existing `prompt_library.py` stores linked prompts with `metadata.character_id`, `reference_id`, `consistency_method`, and `workflow`.
+`app.py`にはFeature API、HTTP Handler、SQL、Chat生成、Runtime処理を置かない。新しいFeature追加時に中央のifを増やさない。
 
-Character images are copied byte for byte under `C:\Users\maruk\Models\Bonsai-demo\data\characters\<id>\{original,sheets,synthetic,generated,other}`. Rows store relative assets and immutable UUID identifiers. A Character rename does not move files. Reclassification copies the bytes to the new provenance folder; it never modifies the previous original. The Prompt Library receives its own thumbnail copy.
+## Feature Registry / 新規機能の追加
 
-Vision calls the existing `workbench.completion` using the attached mmproj. Its JSON output becomes a pending candidate set in `character_analyses`. The UI displays differences and asks which fields to Apply. USER_DEFINED fields are protected even when an older proposal is submitted. The result's source identifies the reference provenance; the confidence is a model estimate, not a measured truth score.
+起動時に管理コード配下 `features/*/feature.json` を発見・検証する。ID/page route/API prefix重複、manifest version、entry実在/配置、section、enabled、必須依存、循環を検査。該当Featureと必須依存するFeatureだけをinvalidにし、独立FeatureとCoreは維持する。重複時は先着順で採用せず、衝突する全Featureを無効化する。
 
-Coverage is deterministic from manually assigned reference metadata. It reports each required view/framing slot and status; its percentage counts registered slots, not image quality or identity similarity. The method registry has editable availability, workflow name, required models, and arbitrary properties. All methods default to UNKNOWN; no capability is inferred from model names. No ComfyUI Workflow Library or Model Registry exists in this Workbench yet, so Phase A stores their names for later linking rather than asserting READY or launching ComfyUI.
+1. 新規Feature directoryへJSON manifestとPython backend entryを置く。
+2. backend entryの `routes(context)` は `Route` の列を返す。handlerはbody/paramsを検証しServiceを呼ぶ。SQLや直接のfilesystem操作をRouterに置かない。
+3. Feature内のServiceは `.service` 等の相対importで利用可能。Registryはentryを専用packageとして読み込む。sys.path追加不要。
+4. Backendは再起動で登録。Frontendの自動navigation/loaderはStage 3まで未実装。
 
-`webui/app.py` also starts a small HTTP bridge on `127.0.0.1:80`, accepting only loopback clients and `Host: bonsai_local.net`. It forwards to 8765 and preserves the same-origin checks. Both listeners bind loopback only. Windows hosts mapping requires administrator permission; see `scripts/register_bonsai_local_host.ps1`.
+既存Feature: chat / workbench（Vision・WD14含む）/ image_tools / prompt_library / character_manager / video_prompt / media_downloader。
+
+`GET /api/features` は検証結果とmetadata、enabled/disabled/invalid、operationごとのruntime可用性を返す。`config/features.json` に例として `{"video_prompt": false}` を設定すると、そのFeatureのAPIは登録されず404になる。DB・Assetsは削除しない。Bonsai OFFはdisabledを意味しない。Analyzeのruntime_unavailableとCPU閲覧/編集のavailableを区別する。推論要求のAuto Loadは既存どおり。
+
+Manifest fieldの一覧・契約・互換aliasは `ARCHITECTURE_MIGRATION_STAGE_0_2.md` を参照。`page_route` は今はmetadataであり新URL配信を意味しない。
+
+## Dependency / Compatibility
+
+新規Feature → Core契約 / 注入Serviceのみ。bootstrap → 実装組立て。Transport → Route契約。Service → 自機能Repository / Runtime。Featureからappへの逆importは禁止。
+
+`workbench.py` と `image_tools.py` はConfig/GPU/metrics/creationflags/Monitorを依存オブジェクトとして受け取る。`import app` とappのsys.modules別名登録は除去した。Runtime Managerはworkbench moduleをimportせず、projector設定をcallbackで受け取る。
+
+既存Character→Library/Workbench、Video→Character/Library、Prompt Assets→Library等の内部結合は、今回移動しないlegacyとして明示的に残る。これらを新規Featureの実装例としてコピーしない。Owner/Reason/Removal Stageは移行報告のadapter表を参照。
+
+## HTTPと保存の互換性
+
+既存API URL・action payload・responseを維持。Transportでloopback client / Host / Originを検査する。Frontendへの静的配信は既存ファイルの許可リストのみで、Python/configを公開しない。Body上限、CSP、nosniff、Range 206/416、shutdown token、既存Start/Stop scriptを維持する。
+
+Aliasは `backend/transport/alias.py`、起動はbootstrapに移動。`http://bonsai_local.net/` と `http://127.0.0.1:8765/` を実確認。hostsはユーザーが設定済みで、今回変更していない。
+
+Prompt/Characterは `C:\Users\maruk\Models\Bonsai-demo\data\maru_workbench.db`、会話はprojectの `data/chats.sqlite3`。Character画像はshared data/characters、Prompt画像はshared data/prompt_assets。既存管理画像・元レコード・schemaを維持。Chatにはconnection factoryとRepositoryを導入したが、他FeatureのRepository分離・migration台帳はStage 4、Chat統合はStage 6。
+
+## Phase A / A-2の業務機能
+
+CharacterのProfile / Reference provenance / Coverage / LOCK / USER_DEFINED保護を維持。Vision提案の適用は既存の手動操作で、Coverageは登録slotの充足度であり画質・同一性スコアではない。
+
+Image → Video Promptは画像観察→編集可能Motion Plan→JSON presetによる方言生成を維持。Analyzeのみ推論を使用し、Plan/比較/編集/保存はOFFでも動く。画像・観察結果・timeline・Character関係・preset snapshotは既存version付きLibraryへ保存する。
+
+## 残りの段階
+
+- Stage 3: Frontend Shell、ES Modules、Registry navigation、画面lifecycle、global bridge整理。
+- Stage 4: 各Feature Repository、Shared Service、migration台帳、Asset境界。
+- Stage 5: 共通Runtime lease/Job Queue/worker/telemetry。
+- Stage 6: 検索provider、別承認のChat DB統合、互換adapter撤去。
+
+今回これらには進んでいない。詳細: `architecture-plan.md`、Baseline: `MIGRATION_BASELINE.md`、今回の実装・試験・rollback: `ARCHITECTURE_MIGRATION_STAGE_0_2.md`。

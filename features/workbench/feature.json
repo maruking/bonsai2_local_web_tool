@@ -1,0 +1,39 @@
+{
+  "id": "workbench",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Image Studio / Vision / WD14",
+  "section": "ai",
+  "order": 10,
+  "page_route": "/studio",
+  "frontend": {
+    "entry": "webui/static/studio.js",
+    "style": [
+      "webui/static/studio.css"
+    ],
+    "template": "webui/static/index.html",
+    "mode": "legacy-classic"
+  },
+  "api_prefix": "/api/workbench",
+  "backend_entry": "features/workbench/backend.py",
+  "vram": "conditional",
+  "operations": {
+    "analyze": {
+      "vram": "required",
+      "runtime": "bonsai"
+    },
+    "tags": {
+      "vram": "none",
+      "runtime": "wd14"
+    },
+    "upload": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "workbench"
+  ],
+  "requires": [],
+  "optional": [],
+  "default_enabled": true
+}

@@ -95,8 +95,7 @@ def submit(body,manager):
         if not model:raise ValueError('Select a configured model')
         if not model['ready']:raise ValueError('モデルを配置してください: '+' / '.join(model['missing']))
         if model['gpu']:
-            import app
-            free=app.gpu()['free_mib']
+            free=_dependencies.gpu()['free_mib']
             if free<config()['gpu_free_floor_mib']:raise ValueError(f'空きVRAM {free} MiB。安全余裕の設定値未満です。Bonsai等を手動停止して再実行してください。')
     fmt=body.get('format','PNG');quality=int(body.get('quality',90))
     if fmt not in registry()['formats'] or not 1<=quality<=100:raise ValueError('Invalid format/quality')
@@ -116,8 +115,7 @@ def submit(body,manager):
         threading.Thread(target=process,args=(job,body,model,manager),daemon=True).start();return job
     except Exception:RUNNING.release();raise
 def process(job,body,model,manager):
-    import app
-    from benchmark_bonsai2 import Monitor
+    Monitor = _dependencies.Monitor
     begin=time.perf_counter();job['status']='running';save(job);dest=folder(job['id'])
     try:
         for index,ident in enumerate(body['ids'],1):
@@ -129,15 +127,15 @@ def process(job,body,model,manager):
                     scale=int(body.get('scale',4));native=model['native_scale'];bounded_size(im.width*native,im.height*native)
                     # Do not stop Bonsai. Serialize local GPU starts and check available memory again.
                     with manager.lock:
-                        before=app.gpu();stats['gpu_before']=before
+                        before=_dependencies.gpu();stats['gpu_before']=before
                         if before['free_mib']<config()['gpu_free_floor_mib']:raise ValueError('空きVRAMが設定値未満です。手動解放後に再実行してください。')
                         raw=dest/f'upscale-{index}.png';cmd=[str(ROOT/model['runtime']),'-i',str(folder(ident)/'input.png'),'-o',str(raw),'-m',str(ROOT/model['model_directory']),'-n',model['model_name'],'-s',str(native),'-t',str(model['tile']),'-g','0','-j','1:1:1']
                         with (dest/f'worker-{index}.log').open('w',encoding='utf-8') as log:
-                            worker=subprocess.Popen(cmd,stdout=log,stderr=log,creationflags=app.FLAGS,cwd=str(ROOT/model['runtime']).rsplit('\\',1)[0])
+                            worker=subprocess.Popen(cmd,stdout=log,stderr=log,creationflags=_dependencies.FLAGS,cwd=str(ROOT/model['runtime']).rsplit('\\',1)[0])
                             try:
                                 with Monitor(worker.pid) as mon:code=worker.wait(timeout=600)
                             except Exception:worker.kill();worker.wait();raise
-                        stats.update(worker_pid=worker.pid,worker_exited=True,samples=mon.samples,gpu_after=app.gpu())
+                        stats.update(worker_pid=worker.pid,worker_exited=True,samples=mon.samples,gpu_after=_dependencies.gpu())
                         if code or not raw.is_file():raise RuntimeError('Upscaler failed. See '+str(dest/f'worker-{index}.log'))
                     with Image.open(raw) as result:im=result.convert('RGBA')
                     target=(before_size[0]*scale,before_size[1]*scale)
@@ -146,7 +144,7 @@ def process(job,body,model,manager):
                 elif op=='background':
                     raw=dest/f'background-{index}.png';mask=dest/f'mask-{index}.png'
                     command=[sys.executable,str(PROJECT/'webui/background_worker.py'),str(ROOT/model['path']),str(folder(ident)/'input.png'),str(raw),str(mask),model['backend']]
-                    worker=subprocess.run(command,capture_output=True,text=True,timeout=600,creationflags=app.FLAGS)
+                    worker=subprocess.run(command,capture_output=True,text=True,timeout=600,creationflags=_dependencies.FLAGS)
                     if worker.returncode:raise RuntimeError('Background worker: '+worker.stderr[-1000:])
                     stats.update(json.loads(worker.stdout))
                     with Image.open(raw) as result:im=result.convert('RGBA')
@@ -177,3 +175,11 @@ def asset(path):
     if name not in allowed or not (folder(match[1])/name).is_file():raise ValueError('Output not found')
     mime={'.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.avif':'image/avif','.zip':'application/zip'}[Path(name).suffix]
     return (folder(match[1])/name).read_bytes(),mime
+
+
+# Owner: backend migration. Reason: preserve worker functions. Removal: Stage 4/5.
+_dependencies = None
+
+def bind_dependencies(dependencies):
+    global _dependencies
+    _dependencies = dependencies

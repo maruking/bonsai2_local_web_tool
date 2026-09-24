@@ -1,0 +1,43 @@
+{
+  "id": "video_prompt",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Image → Video Prompt",
+  "section": "image_video",
+  "order": 50,
+  "page_route": "/video",
+  "frontend": {
+    "entry": "webui/static/video-prompt.js",
+    "style": [
+      "webui/static/video-prompt.css"
+    ],
+    "template": "webui/static/index.html",
+    "mode": "legacy-classic"
+  },
+  "api_prefix": "/api/video-prompt",
+  "backend_entry": "features/video_prompt/backend.py",
+  "vram": "conditional",
+  "operations": {
+    "analyze": {
+      "vram": "required",
+      "runtime": "bonsai"
+    },
+    "plan": {
+      "vram": "none"
+    },
+    "save": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "video_prompt"
+  ],
+  "requires": [
+    "prompt_library",
+    "workbench"
+  ],
+  "optional": [
+    "character_manager"
+  ],
+  "default_enabled": true
+}

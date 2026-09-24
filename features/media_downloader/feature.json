@@ -1,0 +1,34 @@
+{
+  "id": "media_downloader",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Media Downloader",
+  "section": "image_video",
+  "order": 60,
+  "page_route": "/downloader",
+  "frontend": {
+    "entry": "webui/static/utilities.js",
+    "style": [
+      "webui/static/utilities.css"
+    ],
+    "template": "webui/static/index.html",
+    "mode": "legacy-classic"
+  },
+  "api_prefix": "/api/downloader",
+  "backend_entry": "features/media_downloader/backend.py",
+  "vram": "none",
+  "operations": {
+    "inspect": {
+      "vram": "none"
+    },
+    "download": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "media_downloader"
+  ],
+  "requires": [],
+  "optional": [],
+  "default_enabled": true
+}

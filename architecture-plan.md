@@ -1,10 +1,10 @@
 # MARU LOCAL AI WORKBENCH — Architecture Re-Planning
 
-作成日: 2026-09-24  
-状態: **設計提案・★maruの承認待ち。未実装。**  
+作成日: 2026-09-24
+状態: **設計方針承認済み。Stage 0〜2実装・検証済み。Stage 3以降は未着手、追加承認待ち。**
 調査対象: `C:\Users\maruk\Models\Bonsai-demo\projects\bonsai2-poc`
 
-今回の成果物はこの文書だけとする。コード、既存設計書、設定、フォルダ構造を変更せず、インストール・migration・モデル起動・サーバー再起動も行わない。本書のフォルダ名・API・テーブル・契約は、明示的に「現状」と記したもの以外は将来案である。
+原設計調査時は本書だけを作成した。その後の明示的承認によりStage 0〜2を実装した。以下のCurrent Architecture/行番号/調査結果は**移行前Baseline**として保持する。現在の実装はARCHITECTURE.mdとARCHITECTURE_MIGRATION_STAGE_0_2.mdを正とする。Stage 3以降の内容は引き続き将来案。
 
 **推奨方針:** ローカル単体運用のまま、Feature Moduleを単位とするモジュール型モノリスへ段階移行する。フロントエンドはvanilla JavaScript＋ブラウザ標準ES Modules。バックエンドはPythonの機能別Router・Service・Repositoryと明示的な依存注入。RegistryでNavigation、画面、API、利用可能な機能を登録し、共通Runtimeと永続Job管理を整える。React、FastAPI、Redis、Dockerの導入は前提にしない。
 
@@ -691,3 +691,17 @@ Stage 4のmigration基盤はStage 5の永続Job tableの前提。Chat DB統合�
 - HTTP層を将来置換する場合のRouter分離: [FastAPI Bigger Applications](https://fastapi.tiangolo.com/tutorial/bigger-applications/)
 
 この文書は「上記frameworkを導入した」という記録ではない。全て設計判断のための参照である。
+
+## Stage 0〜2 実装状況 — 2026-09-24
+
+- Stage 0: 外部snapshot、SQLite backup、ローカルGit baseline、主要機能の移行前試験を実施。
+- Stage 1: 7 FeatureのJSON manifest、検証・依存解決・障害隔離、enabled override、metadata API。
+- Stage 2: app.pyを5行へ。HTTP/Range/Alias、Chat Service/Repository、既存Runtime、feature routes、bootstrapを分離。import app循環を除去。
+- 調整: Registry検証失敗はユーザーの今回の指示を優先し、Core全体を止めず不正Featureと必須依存先を隔離する。
+- 物理配置: backendはwebui/backend、Feature manifest/routerはproject直下features。既存業務moduleはそのまま。
+- 既存CPU worker、他Feature内部import、classic JSは互換負債として記録。新規Featureの依存規約とは区別する。
+- 仮Featureの実HTTP試験で中央コード無変更を確認。恒久的なtest Featureは配備していない。
+- DB schema/Asset配置は維持。共通永続Jobs、Runtime lease、Frontend ES Modulesは今回実装していない。
+- **ここで停止。Stage 3開始には★maruの追加承認が必要。**
+
+試験範囲と制限、backup/rollbackはARCHITECTURE_MIGRATION_STAGE_0_2.md参照。

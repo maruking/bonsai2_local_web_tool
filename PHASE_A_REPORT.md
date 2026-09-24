@@ -27,4 +27,14 @@ Vision loaded Bonsai on the RTX 4090; GPU-wide usage was approximately 9.0 GB wh
 
 Limitations: no local ComfyUI Workflow Library or Model Registry was found, so names/required models are editable metadata; READY is manual, and automatic workflow opening/model availability validation were not claimed. Character Sheet and Synthetic images are registered, not generated. Dataset readiness is counts/coverage, not quality or identity scoring. A true Synthetic 45° was only tested in the isolated fixture because no such real file was provided.
 
-Local alias: loopback-only port 80 bridge responds with `Host: bonsai_local.net` and forwards to 8765. Windows hosts-file modification returned **Access denied** under this session. Therefore `http://bonsai_local.net/` is **not yet fully enabled**. An administrator must run `scripts/register_bonsai_local_host.ps1` once; it checks existing entries, backs up hosts, and adds exactly `127.0.0.1 bonsai_local.net`. Keep the app bound to 127.0.0.1. `http://127.0.0.1:8765/` remains available.
+Local alias（2026-09-24訂正）: ユーザーによるhosts設定後、http://bonsai_local.net/ の画面表示とHost/Origin保護を再確認済み。以前の「未有効化」は当時の状態。今回hostsファイルは変更していない。
+
+## Architecture Migration Stage 0〜2 — 2026-09-24
+
+Phase A/A-2の業務処理・Frontend・DB schemaを維持し、Feature RegistryとBackend責務分離を実装した。app.pyは5行のlauncher互換入口。既存7 Featureはmanifest/adapterで登録し、workbench/image_toolsのimport app循環は解消した。
+
+移行後: Character分離DB試験、Video 6 tests、Library/Utilities、mock DownloaderとRange、実Chat/WD14/Vision、CPU背景除去/Vulkan Upscale、外部推論activityを含むAuto Unloadが通過。実Video Analyze→Plan→Build→SaveとOFF Library再読込も通過。既存全DBレコードと11画像の保全を照合済み。
+
+今回の検証で追加した会話とQA用Video Promptは移行報告に列挙。ユーザーの既存レコードは上書きしていない。Instagram実サイトのdownload成功は今回主張しない。
+
+Stage 3以降には進んでいない。実装・テスト・互換負債・rollbackの詳細はARCHITECTURE_MIGRATION_STAGE_0_2.md、移行前はMIGRATION_BASELINE.md。

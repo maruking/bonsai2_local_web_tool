@@ -1,0 +1,36 @@
+{
+  "id": "prompt_library",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Prompt Library",
+  "section": "library",
+  "order": 30,
+  "page_route": "/library",
+  "frontend": {
+    "entry": "webui/static/utilities.js",
+    "style": [
+      "webui/static/utilities.css"
+    ],
+    "template": "webui/static/index.html",
+    "mode": "legacy-classic"
+  },
+  "api_prefix": "/api/library",
+  "backend_entry": "features/prompt_library/backend.py",
+  "vram": "none",
+  "operations": {
+    "browse": {
+      "vram": "none"
+    },
+    "save": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "prompt_library"
+  ],
+  "requires": [
+    "workbench"
+  ],
+  "optional": [],
+  "default_enabled": true
+}

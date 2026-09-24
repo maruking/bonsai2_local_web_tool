@@ -1,0 +1,35 @@
+{
+  "id": "image_tools",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Image Tools",
+  "section": "image_video",
+  "order": 20,
+  "page_route": "/images",
+  "frontend": {
+    "entry": "webui/static/utilities.js",
+    "style": [
+      "webui/static/utilities.css"
+    ],
+    "template": "webui/static/index.html",
+    "mode": "legacy-classic"
+  },
+  "api_prefix": "/api/images",
+  "backend_entry": "features/image_tools/backend.py",
+  "vram": "conditional",
+  "operations": {
+    "resize": {
+      "vram": "none"
+    },
+    "upscale": {
+      "vram": "conditional",
+      "runtime": "image_models"
+    }
+  },
+  "provides": [
+    "image_tools"
+  ],
+  "requires": [],
+  "optional": [],
+  "default_enabled": true
+}

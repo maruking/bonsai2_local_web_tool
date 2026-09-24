@@ -1,0 +1,35 @@
+{
+  "id": "chat",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Chat",
+  "section": "ai",
+  "order": 0,
+  "page_route": "/chat",
+  "frontend": {
+    "entry": "webui/static/app.js",
+    "style": [
+      "webui/static/app.css"
+    ],
+    "template": "webui/static/index.html",
+    "mode": "legacy-classic"
+  },
+  "api_prefix": "/api/chats",
+  "backend_entry": "features/chat/backend.py",
+  "vram": "conditional",
+  "operations": {
+    "chat": {
+      "vram": "required",
+      "runtime": "bonsai"
+    },
+    "history": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "chat"
+  ],
+  "requires": [],
+  "optional": [],
+  "default_enabled": true
+}

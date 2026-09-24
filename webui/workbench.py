@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import urllib.request
+from urllib.parse import urljoin
 import uuid
 import warnings
 
@@ -23,8 +24,6 @@ JOBS = PROJECT / 'data/jobs'
 LOCK = threading.RLock()
 TEXT_EXTENSIONS = {'.txt', '.md', '.json', '.csv', '.py', '.gd', '.js', '.ts', '.ps1', '.bat', '.yaml', '.yml', '.toml', '.log'}
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp'}
-sys.path.insert(0, str(PROJECT / 'scripts'))
-from benchmark_bonsai2 import Monitor
 
 
 def config():
@@ -161,16 +160,15 @@ def tag_image(job, manager, general=0.35, character=0.85):
     if not cached:
         if not info()['wd14_ready']:
             raise ValueError('WD14 model.onnx and selected_tags.csv are missing')
-        import app
-        before = app.gpu()
+        before = _dependencies.gpu()
         started = time.perf_counter()
         worker = subprocess.run([sys.executable, str(PROJECT/'webui/wd14_worker.py'),
             str(folder/'image.png'), str(ROOT/config()['wd14_directory'])],
-            capture_output=True, text=True, encoding='utf-8', timeout=120, creationflags=app.FLAGS)
+            capture_output=True, text=True, encoding='utf-8', timeout=120, creationflags=_dependencies.FLAGS)
         if worker.returncode:
             raise RuntimeError('WD14 failed: ' + worker.stderr[-1000:])
         raw = json.loads(worker.stdout)
-        raw.update(total_seconds=time.perf_counter()-started, gpu_off=app.gpu(), gpu_before=before,
+        raw.update(total_seconds=time.perf_counter()-started, gpu_off=_dependencies.gpu(), gpu_before=before,
                    worker_exited=True, model_repo=config()['wd14_repo'], revision=config()['wd14_revision'])
         raw_path.write_text(json.dumps(raw, ensure_ascii=False), encoding='utf-8')
     else:
@@ -189,7 +187,6 @@ def tag_image(job, manager, general=0.35, character=0.85):
 
 
 def completion(manager, prompt, system, image=None, max_tokens=768):
-    import app
     with manager.lock:
         manager.busy += 1
         try:
@@ -197,7 +194,7 @@ def completion(manager, prompt, system, image=None, max_tokens=768):
             started = manager.start(vision=image is not None)
             state = json.loads((PROJECT/'results/server-state.json').read_text(encoding='utf-8-sig'))
             # Bound text tokens while allowing up to 1024 image tokens plus template overhead.
-            token_req = urllib.request.Request('http://127.0.0.1:8080/tokenize',
+            token_req = urllib.request.Request(urljoin(_dependencies.config()['inference_url'], '/tokenize'),
                 json.dumps({'content':system+'\n'+prompt}).encode(), {'Content-Type':'application/json'})
             with urllib.request.urlopen(token_req, timeout=30) as response:
                 count = len(json.load(response)['tokens'])
@@ -207,15 +204,15 @@ def completion(manager, prompt, system, image=None, max_tokens=768):
             if image:
                 content = [{'type':'text','text':prompt}, {'type':'image_url','image_url':
                     {'url':'data:image/png;base64,' + base64.b64encode(Path(image).read_bytes()).decode()}}]
-            body = dict(model=app.config()['model'], messages=[{'role':'system','content':system},
+            body = dict(model=_dependencies.config()['model'], messages=[{'role':'system','content':system},
                 {'role':'user','content':content}], max_tokens=max_tokens, temperature=0.3, top_p=0.8,
                 stream=True, stream_options={'include_usage':True}, cache_prompt=False,
                 chat_template_kwargs={'enable_thinking':False})
-            request = urllib.request.Request(app.config()['inference_url'], json.dumps(body, ensure_ascii=False).encode(),
+            request = urllib.request.Request(_dependencies.config()['inference_url'], json.dumps(body, ensure_ascii=False).encode(),
                                              {'Content-Type':'application/json'})
             text, ttft, usage, timings, finish = '', None, {}, {}, None
             request_start = time.perf_counter()
-            with Monitor(state['pid']) as mon:
+            with _dependencies.Monitor(state['pid']) as mon:
                 with urllib.request.urlopen(request, timeout=180) as response:
                     for line in response:
                         if not line.startswith(b'data: ') or line.strip() == b'data: [DONE]':
@@ -230,7 +227,7 @@ def completion(manager, prompt, system, image=None, max_tokens=768):
                             text += piece
                             finish = choice.get('finish_reason') or finish
             manager.last_activity = time.monotonic()
-            manager.last_counters = app.metrics()
+            manager.last_counters = _dependencies.metrics()
             if not text:
                 raise RuntimeError('No visible answer from the model')
             return dict(output=text, ttft_seconds=ttft, inference_seconds=time.perf_counter()-request_start,
@@ -355,3 +352,11 @@ def asset(path):
         if not file.is_file(): raise ValueError('Generate this output first')
         return file.read_bytes(),'application/octet-stream'
     return None
+
+
+# Owner: backend migration. Reason: preserve worker functions. Removal: Stage 4/5.
+_dependencies = None
+
+def bind_dependencies(dependencies):
+    global _dependencies
+    _dependencies = dependencies

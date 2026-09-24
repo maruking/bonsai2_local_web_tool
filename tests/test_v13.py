@@ -4,7 +4,12 @@ from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
 P=Path(__file__).resolve().parents[1];sys.path.insert(0,str(P/'webui'))
-import prompt_library as lib,workbench as wb,media_downloader as md,app
+import prompt_library as lib,workbench as wb,media_downloader as md
+import http.server
+from types import SimpleNamespace
+from backend.bootstrap import build_application
+from backend.core.registry import Registry
+from backend.transport.http import Handler
 checks={}
 def check(key):checks[key]=True;print(key,flush=True)
 with tempfile.TemporaryDirectory(prefix='maru-v13-') as tmp:
@@ -53,8 +58,12 @@ with tempfile.TemporaryDirectory(prefix='maru-v13-') as tmp:
         assert len(md.save({'id':'test','all':True})['saved'])==3
         md.PREVIEWS=root/'preview';r=md.action({'action':'preview','id':'test','indices':[1]});preview=r['saved'][0]['url']
     check('mock_cdn_selected_all_original_bytes_sidecars_preview')
-    server=app.http.server.ThreadingHTTPServer(('127.0.0.1',0),app.Handler)
-    with patch.object(app.Handler,'allowed',return_value=True):
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    overrides={json.loads(f.read_text(encoding='utf-8'))['id']:False for f in (P/'features').glob('*/feature.json')}
+    overrides['media_downloader']=True
+    server.application=build_application(runtime=SimpleNamespace(active=lambda:False), initialize=False,
+        registry=Registry(P,overrides=overrides).discover())
+    with patch.object(Handler,'allowed',return_value=True):
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         url=f'http://127.0.0.1:{server.server_port}'+preview
         for value,start,end in [('bytes=0-31',0,32),('bytes=-20',len(video)-20,len(video)),('bytes=32-',32,len(video))]:
