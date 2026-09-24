@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-09-24",
+  "negative_supported": true,
+  "duration_note": "例: Wan 2.2 I2V plus/flashは5秒固定。2.6はAPI/リージョンで異なります。生成先の版を確認してください。",
+  "duration_limits": null,
+  "label": "Wan",
+  "template": "Over {duration} seconds, {subject}. {appearance}. {source_face}. {identity} {action} {face} {clothing_motion} {hair_motion} {environment_motion} {camera} {lighting} {strength} {timeline} {preservation}",
+  "notes": "Wan公式I2Vガイドの主体の動き・背景の動き・カメラを基本に構成。Negative対応は2.1–2.6 APIで確認。",
+  "sources": [
+    "https://www.alibabacloud.com/help/en/model-studio/text-to-video-prompt",
+    "https://www.alibabacloud.com/help/en/model-studio/legacy-image-to-video-api-reference"
+  ],
+  "verification": "official-guide"
+}

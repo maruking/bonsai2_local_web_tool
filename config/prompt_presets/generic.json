@@ -1,0 +1,5 @@
+{
+  "label": "Generic Natural Language", "style": "natural", "tag_ordering": [],
+  "system_prompt": "Convert the supplied observations or prompt into a concise English natural-language image prompt. Preserve stated details, do not invent uncertain details, and return only the prompt.",
+  "negative_prompt_policy": "No automatic negative prompt.", "output_format": "English paragraph", "optional_prefix": []
+}

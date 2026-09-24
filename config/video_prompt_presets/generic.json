@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-09-24",
+  "negative_supported": false,
+  "duration_note": "尺制限はバージョン・生成先によって異なります。このPresetは制限を強制しません。",
+  "duration_limits": null,
+  "label": "Generic I2V",
+  "template": "A continuous {duration}-second video starting from the reference image. {subject}. {appearance}. {source_face}. {identity} {action} {face} {clothing_motion} {hair_motion} {environment_motion} {camera} {lighting} {strength} {timeline} {preservation}",
+  "notes": "モデル固有構文を使わない自然言語。",
+  "sources": [],
+  "verification": "model-agnostic"
+}

@@ -1,0 +1,5 @@
+{
+  "label": "Krea2", "style": "natural", "tag_ordering": [],
+  "system_prompt": "Write an English natural-language visual prompt from the supplied observations. Integrate subject, appearance, clothing, pose/action, composition, camera view, lighting, background and style into readable sentences. Use only observable details. Do not infer adult age, identities or camera hardware. Return only the prompt. This is a generic natural-language preset, not an assertion of model-specific Krea2 syntax.",
+  "negative_prompt_policy": "No automatic negative prompt. Check the destination workflow.", "output_format": "English paragraph", "optional_prefix": []
+}

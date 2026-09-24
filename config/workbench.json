@@ -1,0 +1,15 @@
+{
+  "projector": "vision/Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf",
+  "wd14_directory": "wd14",
+  "wd14_repo": "SmilingWolf/wd-swinv2-tagger-v3",
+  "wd14_revision": "627aef95638667ddcaa3ac8ae625e88ea5b02f51",
+  "wd14_provider": "CPUExecutionProvider",
+  "general_threshold": 0.35,
+  "character_threshold": 0.85,
+  "max_image_bytes": 8388608,
+  "max_image_pixels": 20000000,
+  "max_image_dimension": 1536,
+  "max_text_bytes": 524288,
+  "max_text_characters": 12000,
+  "max_storage_bytes": 1073741824
+}

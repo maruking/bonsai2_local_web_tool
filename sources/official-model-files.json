@@ -1,0 +1,22 @@
+[
+  {
+    "rfilename": "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+    "blobId": "8c9da0522bd62bdda9347ed1855ea024d7e11765",
+    "size": 5946648928,
+    "lfs": {
+      "sha256": "53107f530aa52eb00912263ab1ee29bd199261c87cd7b4ad4ca1318c1fe33ee3",
+      "size": 5946648928,
+      "pointerSize": 135
+    }
+  },
+  {
+    "rfilename": "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf",
+    "blobId": "19ca9905c6e3ddcd06960506f4d1bf19613ce169",
+    "size": 629246976,
+    "lfs": {
+      "sha256": "6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903",
+      "size": 629246976,
+      "pointerSize": 134
+    }
+  }
+]

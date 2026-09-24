@@ -1,0 +1,6 @@
+{
+  "label": "Pony", "style": "tags", "tag_ordering": ["character", "subject", "appearance", "clothes", "pose", "camera", "background", "other"],
+  "system_prompt": "Convert the supplied description into comma-separated visual tags. Do not invent score/source tags.",
+  "negative_prompt_policy": "No automatic negative prompt.", "output_format": "comma-separated",
+  "optional_prefix": ["score_9", "score_8_up", "score_7_up"]
+}

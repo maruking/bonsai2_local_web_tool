@@ -1,0 +1,54 @@
+{
+  "max_upload_bytes": 25165824,
+  "max_input_pixels": 40000000,
+  "max_output_pixels": 64000000,
+  "max_batch": 20,
+  "storage_limit_bytes": 10737418240,
+  "gpu_free_floor_mib": 4096,
+  "upscalers": [
+    {
+      "id": "realesrgan-x4plus",
+      "label": "Real-ESRGAN x4plus",
+      "backend": "ncnn-vulkan",
+      "runtime": "runtimes/realesrgan/realesrgan-ncnn-vulkan.exe",
+      "model_directory": "runtimes/realesrgan/models",
+      "model_name": "realesrgan-x4plus",
+      "native_scale": 4,
+      "tile": 128,
+      "gpu": true
+    }
+  ],
+  "background_models": [
+    {
+      "id": "u2netp",
+      "label": "U2Netp · 軽量CPU",
+      "backend": "u2netp-onnx",
+      "path": "image-models/u2netp.onnx",
+      "provider": "CPUExecutionProvider",
+      "gpu": false
+    },
+    {
+      "id": "birefnet-general",
+      "label": "BiRefNet General · CPU",
+      "backend": "birefnet-onnx",
+      "path": "image-models/birefnet-general.onnx",
+      "provider": "CPUExecutionProvider",
+      "gpu": false
+    }
+  ],
+  "instagram_download_directory": "C:\\Users\\maruk\\Documents\\Genelate_img\\etc",
+  "instagram_max_media_bytes": 262144000,
+  "library_model_suggestions": [
+    "Krea2",
+    "FLUX",
+    "Pony",
+    "SDXL",
+    "MiniMax H3",
+    "Wan"
+  ],
+  "library_encoder_suggestions": [
+    "CLIP",
+    "T5",
+    "Qwen"
+  ]
+}

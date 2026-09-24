@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-09-24",
+  "negative_supported": false,
+  "duration_note": "尺制限はバージョン・生成先によって異なります。このPresetは制限を強制しません。",
+  "duration_limits": null,
+  "label": "MiniMax H3",
+  "template": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] A continuous {duration}-second take starts in the style of the source image. {composition}. {subject}. {appearance}. {source_face}. {pose}. {scene}. {identity} {action} {face} {clothing_motion} {hair_motion} {environment_motion} {camera} {lighting} {strength} {timeline} {preservation}\n\noverall_soundscape: Only sounds directly caused by the described visible motion.\n\nnon_diegetic_music: N/A",
+  "notes": "公式H3 I2VA形式: 先頭フレーム指示＋3フィールド。効果音は記述した動作のみ・音楽なし。必要に応じ最終Promptで編集してください。",
+  "sources": [
+    "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md"
+  ],
+  "verification": "official-guide"
+}

@@ -1,0 +1,5 @@
+{
+  "label": "FLUX", "style": "natural", "tag_ordering": [],
+  "system_prompt": "Write one coherent English image-generation prompt from the supplied visual observations and optional tags. Describe subject, appearance, clothing, action, composition, camera, lighting, background and style only when supported. Do not list tags. Do not infer an adult age from a tag such as 1girl. Do not invent identity, names, camera hardware or illegible text. Return only the prompt.",
+  "negative_prompt_policy": "Do not append a negative prompt; support depends on the downstream model/workflow.", "output_format": "English paragraph", "optional_prefix": []
+}

@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "properties": {
+    "dialogue": {
+      "type": "string"
+    },
+    "emotion": {
+      "type": "string",
+      "enum": [
+        "neutral",
+        "joy",
+        "rage",
+        "annoyed"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "truth_intent": {
+      "type": "string",
+      "enum": [
+        "truth",
+        "lie",
+        "uncertainty"
+      ]
+    }
+  },
+  "required": [
+    "dialogue",
+    "emotion",
+    "confidence",
+    "truth_intent"
+  ],
+  "additionalProperties": false
+}

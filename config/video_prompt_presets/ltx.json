@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-09-24",
+  "negative_supported": false,
+  "duration_note": "尺制限はバージョン・生成先によって異なります。このPresetは制限を強制しません。",
+  "duration_limits": null,
+  "label": "LTX",
+  "template": "A continuous {duration}-second shot. {composition}. {scene}. {source_lighting}. {subject}. {appearance}. {source_face}. {identity} {action} {face} {clothing_motion} {hair_motion} {environment_motion} {camera} {lighting} {strength} {timeline} {preservation}",
+  "notes": "LTX公式ガイドに基づく連続ショット・現在形・段落形式。音声は今回の対象外。",
+  "sources": [
+    "https://docs.ltx.io/open-source-model/usage-guides/prompting-guide"
+  ],
+  "verification": "official-guide"
+}

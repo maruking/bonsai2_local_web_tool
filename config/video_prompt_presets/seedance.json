@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-09-24",
+  "negative_supported": false,
+  "duration_note": "尺制限はバージョン・生成先によって異なります。このPresetは制限を強制しません。",
+  "duration_limits": null,
+  "label": "Seedance",
+  "template": "Starting from the supplied image, animate one continuous shot over {duration} seconds. {subject}. {appearance}. {source_face}. {identity} {action} {face} {camera} {clothing_motion} {hair_motion} {environment_motion} {lighting} {strength} {timeline} {preservation}",
+  "notes": "動作・カメラ・時間順を明記する自然言語Preset。公式ページ本文が取得できず、専用構文は未検証。",
+  "sources": [
+    "https://docs.byteplus.com/en/docs/ModelArk/1631633"
+  ],
+  "verification": "conservative-fallback"
+}

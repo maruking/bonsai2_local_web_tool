@@ -1,0 +1,12 @@
+{
+  "webui_host": "127.0.0.1",
+  "webui_port": 8765,
+  "inference_url": "http://127.0.0.1:8080/v1/chat/completions",
+  "model": "bonsai2-27b",
+  "auto_unload": true,
+  "idle_timeout_minutes": 15,
+  "status_poll_seconds": 5,
+  "max_history_messages": 16,
+  "max_history_characters": 12000,
+  "max_input_characters": 12000
+}

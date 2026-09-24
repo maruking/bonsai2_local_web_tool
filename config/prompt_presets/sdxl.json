@@ -1,0 +1,5 @@
+{
+  "label": "SDXL", "style": "tags", "tag_ordering": ["character", "subject", "appearance", "clothes", "pose", "camera", "background", "other"],
+  "system_prompt": "Convert the supplied description into concise comma-separated visual tags. Do not add unsupported details.",
+  "negative_prompt_policy": "No automatic negative tags; add only user-requested exclusions.", "output_format": "comma-separated", "optional_prefix": []
+}
