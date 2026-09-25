@@ -1,0 +1,25 @@
+<section class="utility-panel qg-panel">
+  <h2>Quality Gate</h2><p>保存済みGeneration QAから根拠付き再生成候補を作成 · CPU / Bonsai OFF対応</p>
+  <p id="qg-notice" role="status"></p>
+  <section class="utility-card"><h3>1. SOURCE QA / 2. GATE PRESET</h3>
+    <form id="qg-source-form"><label>保存済みQAを検索<input id="qg-source-query"></label><button>Search Saved QA</button></form>
+    <label>Generation QA Run<select id="qg-sources"><option value="">Select saved QA</option></select></label>
+    <button id="qg-sprev">Previous sources</button><button id="qg-snext">Next sources</button>
+    <label>QA Run ID<input id="qg-source-id"></label><button id="qg-load">Load Saved QA</button>
+    <label>Gate Preset<select id="qg-preset"></select></label><label>Target Model Type<select id="qg-dialect"></select></label>
+    <button id="qg-generate">Generate Gate Preview · CPU</button><button id="qg-open-qa">Open Source QA</button>
+    <p>Targetは保存Promptのmodel_typeを初期値に使用。未知の場合はGenericです。原Promptを書き換えません。</p>
+  </section>
+  <section class="utility-card"><h3>3. QA SUMMARY</h3><img id="qg-preview" alt="Source QA thumbnail" hidden><div id="qg-source-summary"></div><div id="qg-issues"></div><details><summary>Dismissed / Excluded Issues</summary><div id="qg-excluded"></div></details></section>
+  <section class="utility-card"><h3>4. GATE RESULT</h3><p id="qg-state"></p><h4 id="qg-decision"></h4><div id="qg-reasons"></div><p id="qg-blocking"></p><p id="qg-review"></p><p id="qg-eligibility"></p><div id="qg-manual"></div></section>
+  <section class="utility-card"><h3>5. NEGATIVE / 6. AVOID</h3><p>観察されたIssueに対応する提案だけです。Copy後に確認し、Prompt Libraryへ手動で貼り付けてください。</p>
+    <label>Negative Prompt<textarea id="qg-negative" readonly></textarea></label><button id="qg-copy-negative">Copy Negative</button>
+    <label>Avoid Instructions<textarea id="qg-avoid" readonly></textarea></label><button id="qg-copy-avoid">Copy Avoid</button><div id="qg-candidates"></div>
+  </section>
+  <section class="utility-card"><h3>7. RETRY CONDITIONS</h3><div id="qg-conditions"></div><h3>8. REGENERATION GUIDANCE</h3><div id="qg-guidance"></div><p>再生成・ComfyUI操作は実行しません。Priorityは修正順序、Severityは問題の程度です。</p></section>
+  <section class="utility-card"><h3>9. USER DECISION</h3><label>Gate Decision Override<select id="qg-override"><option value="AUTO">AUTO · QA override / ruleを採用</option><option>PASS</option><option>REVIEW</option><option>RETRY</option><option>BLOCK</option></select></label>
+    <label>User Notes<textarea id="qg-notes" maxlength="8000"></textarea></label><button id="qg-save" disabled>Save Gate</button><button id="qg-copy-package" disabled>Copy Gate Package</button>
+    <p>変更後はSave Gateで保存。STALEならGenerate Gate Previewから新規作成できます。</p><details><summary>Structured Gate Package</summary><pre id="qg-package"></pre></details>
+  </section>
+  <section class="utility-card"><h3>Gate History</h3><form id="qg-history-form"><label>Decision / Category / Character / Model / Workflow / Negative / Notes<input id="qg-query"></label><button>Search Gate History</button></form><div id="qg-history"></div><button id="qg-prev">Previous gates</button><button id="qg-next">Next gates</button></section>
+</section>

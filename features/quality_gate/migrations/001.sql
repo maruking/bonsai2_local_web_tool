@@ -1,0 +1,2 @@
+CREATE TABLE quality_gate_runs(id TEXT PRIMARY KEY, source_qa_id TEXT NOT NULL, source_version INTEGER NOT NULL, source_hash TEXT NOT NULL, rule_version TEXT NOT NULL, rule_hash TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, version INTEGER NOT NULL DEFAULT 1, decision TEXT NOT NULL, user_decision TEXT, notes TEXT NOT NULL DEFAULT '', qa_json TEXT NOT NULL, rule_json TEXT NOT NULL, package_json TEXT NOT NULL);
+CREATE INDEX quality_gate_source ON quality_gate_runs(source_qa_id, created DESC);

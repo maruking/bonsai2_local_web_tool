@@ -1,0 +1,34 @@
+{
+  "id": "quality_gate",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Quality Gate",
+  "section": "image_video",
+  "order": 37,
+  "page_route": "/quality-gate",
+  "frontend": {
+    "entry": "features/quality_gate/frontend/entry.js",
+    "template": "features/quality_gate/frontend/view.html",
+    "style": [
+      "features/quality_gate/frontend/style.css"
+    ],
+    "mode": "esm"
+  },
+  "api_prefix": "/api/quality_gate",
+  "backend_entry": "features/quality_gate/backend.py",
+  "vram": "none",
+  "operations": {
+    "evaluate": {
+      "vram": "none"
+    }
+  },
+  "provides": [
+    "quality_gate"
+  ],
+  "requires": [
+    "generation_qa",
+    "multi_caption"
+  ],
+  "optional": [],
+  "default_enabled": true
+}

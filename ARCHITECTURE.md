@@ -173,3 +173,9 @@ Workflow Library所有の公開analysis_source / current_hash / searchとstructu
 16番目のFeatureを02 IMAGE / VIDEOへ追加。conditional VRAM、TechnicalはCPU Job、意味的Vision QAはGPU Job / Runtime Lease。Metrics / 専用Face worker / Vision observations / user overridesを分離し、総合品質Scoreを作らない。既存ComfyUI OpenCV Haar CPUを再利用し、Identity/OCR等の未設定backendは明示する。
 
 Character / Promptは既存公開Service、Workflow / Modelはowner内の新規qa_public.pyによるcache snapshot契約を利用し、B-2既存コードは変更しない。世代ごとのcontextと原Issueを保持し、Accepted/Dismissed・Severity override・手動Decisionを別項目で保存。schemaはgeneration_qa_runs / generation_qa_observations。Search Providerは動的登録。原画像・Reference・Prompt・Workflow・Modelを書き換えず、自動修正やB-4 Quality Gateは追加しない。仕様は[GENERATION_QA.md](GENERATION_QA.md)、29項目報告は[PHASE_B_REPORT.md](PHASE_B_REPORT.md)。
+
+## Phase B-4 — Negative / Quality Gate
+
+17番目のFeatureとして02 IMAGE / VIDEOへ追加。B-3時点で未実装だったGateを独立したCPU同期Featureとして提供する。保存済みQA→公開契約→ルールEngine→Gate Repository→UI/Search。判定・Source Trust・用途preset・候補templateはversioned configで管理。Generation QAはread-only gate_public契約とOpen Quality Gate導線のみ追加し、解析ロジック・保存済みQAは変更しない。
+
+Multi Caption既存dialectを公開契約で再利用。GateはQA/ルールsnapshotとhash/versionを保持し、CURRENT/STALE/SOURCE_UNAVAILABLEを判別する。DecisionはGate user > QA user > source-aware ruleの順で優先。追加tableはquality_gate_runs。原Prompt書込はせずCopy提案まで。任意Bonsai refinementは未実装で、画像再解析・VRAM使用・ComfyUI実行・Model/Workflow hash/scanは0。詳細・制限・復元手順は[QUALITY_GATE.md](QUALITY_GATE.md)。

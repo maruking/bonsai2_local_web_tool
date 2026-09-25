@@ -1,0 +1,184 @@
+{
+  "version": "quality-gate/1.0",
+  "sources": {
+    "DETERMINISTIC": {
+      "trust": "HIGH",
+      "actions": {
+        "INFO": "PASS",
+        "LOW": "PASS",
+        "MEDIUM": "REVIEW",
+        "HIGH": "RETRY"
+      },
+      "auto_retry": true
+    },
+    "BONSAI_VISION": {
+      "trust": "ADVISORY",
+      "actions": {
+        "INFO": "PASS",
+        "LOW": "REVIEW",
+        "MEDIUM": "REVIEW",
+        "HIGH": "REVIEW"
+      },
+      "auto_retry": false
+    },
+    "USER_RULE": {
+      "trust": "AUTHORITATIVE",
+      "actions": {
+        "INFO": "PASS",
+        "LOW": "PASS",
+        "MEDIUM": "REVIEW",
+        "HIGH": "RETRY"
+      },
+      "auto_retry": false
+    },
+    "FACE_EMBEDDING": {
+      "trust": "MEDIUM",
+      "actions": {
+        "INFO": "PASS",
+        "LOW": "PASS",
+        "MEDIUM": "REVIEW",
+        "HIGH": "REVIEW"
+      },
+      "auto_retry": false
+    },
+    "UNKNOWN": {
+      "trust": "LOW",
+      "actions": {
+        "INFO": "PASS",
+        "LOW": "REVIEW",
+        "MEDIUM": "REVIEW",
+        "HIGH": "REVIEW"
+      },
+      "auto_retry": false
+    }
+  },
+  "presets": {
+    "general": {
+      "label": "General",
+      "exclude_identity": true,
+      "priority_categories": [
+        "ALPHA",
+        "COMPOSITION",
+        "LIGHTING"
+      ]
+    },
+    "character_strict": {
+      "label": "Character Strict",
+      "exclude_identity": false,
+      "priority_categories": [
+        "IDENTITY",
+        "HAIR",
+        "CLOTHING",
+        "FACE"
+      ],
+      "require_character": true
+    }
+  },
+  "manual_review": {
+    "categories": [
+      "IDENTITY",
+      "HANDS",
+      "PROMPT_MISMATCH"
+    ],
+    "incomplete_qa": true,
+    "advisory": true
+  },
+  "auto_retry": {
+    "min_confidence": 0.95,
+    "transparent_fraction_max": 0.999,
+    "min_width": 256,
+    "min_height": 256
+  },
+  "categories": {
+    "FACE": {
+      "negative": "distorted facial features",
+      "avoid": "Keep facial features coherent.",
+      "strategy": "目視確認後、再生成またはFaceDetailerを比較。",
+      "priority": "MEDIUM"
+    },
+    "HANDS": {
+      "negative": "malformed hands",
+      "avoid": "Keep hands anatomically coherent.",
+      "strategy": "専用検出未実施。手を目視確認し、局所inpaintを検討。",
+      "priority": "MEDIUM"
+    },
+    "BODY": {
+      "negative": "distorted anatomy",
+      "avoid": "Keep body structure coherent.",
+      "strategy": "体の構造を確認し、局所inpaintまたは再生成。",
+      "priority": "MEDIUM"
+    },
+    "HAIR": {
+      "negative": "hair artifacts",
+      "avoid": "Keep hair boundaries coherent.",
+      "strategy": "髪の指定と境界を確認し、局所inpaintを検討。",
+      "priority": "MEDIUM"
+    },
+    "CLOTHING": {
+      "negative": "clothing artifacts",
+      "avoid": "Keep clothing boundaries coherent.",
+      "strategy": "衣服条件を確認し、局所inpaintまたは条件強化。",
+      "priority": "MEDIUM"
+    },
+    "ACCESSORY": {
+      "negative": "accessory artifacts",
+      "avoid": "Keep accessories consistent with the intended design.",
+      "strategy": "アクセサリー条件を確認し、局所inpaintを検討。",
+      "priority": "MEDIUM"
+    },
+    "BACKGROUND": {
+      "negative": "background artifacts",
+      "avoid": "Keep the background coherent.",
+      "strategy": "背景を確認し、局所inpaintまたは再生成。",
+      "priority": "MEDIUM"
+    },
+    "TEXT": {
+      "negative": "unintended text artifacts",
+      "avoid": "Avoid unintended text or logos; preserve explicitly requested text.",
+      "strategy": "文字が意図したものか確認し、不要な文字だけ除外。",
+      "priority": "MEDIUM"
+    },
+    "COMPOSITION": {
+      "negative": "",
+      "avoid": "Keep the requested framing and composition.",
+      "strategy": "cropの意図を確認し、camera条件または出力解像度を調整。",
+      "priority": "MEDIUM"
+    },
+    "LIGHTING": {
+      "negative": "",
+      "avoid": "Keep the intended lighting and exposure.",
+      "strategy": "露出の意図を確認し、relightまたは再生成。",
+      "priority": "MEDIUM"
+    },
+    "COLOR": {
+      "negative": "",
+      "avoid": "Preserve the requested colors.",
+      "strategy": "色条件を確認して再生成。",
+      "priority": "MEDIUM"
+    },
+    "ALPHA": {
+      "negative": "",
+      "avoid": "Keep the intended subject visible with clean alpha edges.",
+      "strategy": "透過の意図を確認し、背景除去・エッジ補正を検討。",
+      "priority": "MEDIUM"
+    },
+    "IDENTITY": {
+      "negative": "",
+      "avoid": "Keep the character consistent with the reference.",
+      "strategy": "同一reference・低denoiseを手動比較。identity確定ではありません。",
+      "priority": "MEDIUM"
+    },
+    "PROMPT_MISMATCH": {
+      "negative": "",
+      "avoid": "Follow the explicit source prompt constraints.",
+      "strategy": "原Promptと画像を照合し、明示条件だけを強化。",
+      "priority": "MEDIUM"
+    },
+    "OTHER": {
+      "negative": "",
+      "avoid": "",
+      "strategy": "根拠を確認し、必要なら1条件ずつ変更して比較。",
+      "priority": "MEDIUM"
+    }
+  }
+}

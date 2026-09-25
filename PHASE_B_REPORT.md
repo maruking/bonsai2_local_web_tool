@@ -1,5 +1,47 @@
 # Phase B report
 
+## Phase B-4 — Negative / Quality Gate（2026-09-25）
+
+基本スコープ成功。任意のBonsai文章改善は省略し、CPUルール・保存・検索・Copyを提供。B-3の既存QAとB-2の既存実装を保全。次Phaseへは進んでいない。
+
+| # | 項目 | 結果 |
+|---|---|---|
+|1|B-4|成功。独立Feature、基本CPUスコープの実装・検証・再起動完了|
+|2|Gate Decision|PASS / REVIEW / RETRY / BLOCK。ルール候補と最終判定・根拠を分離|
+|3|Source Trust|configのHIGH / MEDIUM / ADVISORY / AUTHORITATIVE / LOW。統合scoreなし|
+|4|Dismiss handling|Dismissedを判定と全候補から除外、履歴表示だけ保持|
+|5|User override|Severity override優先。Gate user > QA user > rule。編集version競合確認|
+|6|Negative generation|観測カテゴリに対応する候補のみ。Issue ID/category/severity/source/reason保持|
+|7|Avoid generation|自然文テンプレートと明示LOCK/Prompt制約。候補であり不一致確定ではない|
+|8|Model dialect|Multi Caption既存VARIANTSを公開契約で再利用。Pony/SDXL Negative、FLUX/Krea2/Generic Avoid|
+|9|Character LOCK|保存LOCK ID/valueから条件生成。VARIABLE/不明LOCK除外。Strictでは修正順を優先|
+|10|Prompt constraint|保存本文/ID/versionを保持した手動確認条件。AIの推測で条件を発明しない|
+|11|Retry Conditions|technical / character_lock / prompt_constraint schema。計測閾値と手動確認を区別|
+|12|Regeneration Guidance|カテゴリ別手動修正案、HIGH/MEDIUM/LOWの修正Priority|
+|13|Auto Retry Eligibility|信頼できる計測条件・confidence・RETRY・手動確認不要の場合のみtrue。自動実行0|
+|14|Manual Review Required|Vision-only、identity、手、Prompt intent、比較条件競合、未完QAを明示|
+|15|Gate Package|構造化Package保存・Copy実UI成功。原根拠、条件、関連IDs、各version/stateを保持|
+|16|QA relation|保存QAを唯一の入力とし、Open Quality GateからIDを渡す。実画面確認|
+|17|STALE detection|QA version＋JSON hash、ルールhash。CURRENT / STALE / SOURCE_UNAVAILABLEをfixture確認|
+|18|Prompt Library integration|Copyのみ。既存Prompt書込・自動上書き0|
+|19|Search|ページ付き履歴検索＋quality_gate Global Search Provider|
+|20|History|thumbnail/date/QA・Gate判定/HIGH・MEDIUM件数/Character・Model・Workflow。実保存・再表示確認|
+|21|Bonsai OFF|Preview・保存・上書き・Copyを実画面確認|
+|22|Optional Bonsai refinement|今回は未実装。必須依存にしない|
+|23|Runtime / VRAM|B-4は同期CPUのみ。新Job・Leaseなし。実状態Bonsai OFF / Lease 0|
+|24|Image再解析|0。B-3保存済みmetrics/issues/thumbnailを利用|
+|25|Model/Workflow hash/scan|0。hash計算はQA snapshotとルールJSONだけ|
+|26|新package/model|0|
+|27|Existing Feature regression|計87テスト成功。既存44tableの旧行変更・欠落0、B-2既存コード差分0|
+|28|Known Issues|テンプレート提案、自由文矛盾判定なし、B-3実機Vision精度未評価を継承。任意AI文章改善・自動Retryなし|
+|29|B-3 Accuracy Improvementへ戻る必要性|B-4基本機能の前提としては不要。実用的なidentity/手/OCR品質や自動化を進める前に別途精度検証が必要|
+|30|次Phase開始可能か|手動確認を前提としたPackage連携へ進める基盤あり。自動品質保証は未評価。今回は次Phase未着手で停止|
+|31|Backup / rollback|開始8a5baff。C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-4-20260925-233947。コードrevertを優先し、DB復元は現状退避後のみ|
+
+TEST A/K/M：実UI。B〜J/L：隔離DBのsynthetic fixtures。N：任意refinement未実装のため対象外。O：関連回帰試験。UI保存Gateは `f1f7dc860fe54073a652801e3e19c815`、元QAは `6caa9b1a368b403998d97c7430de5feb`。BLOCK→REVIEW、再読み込み、Package Copyを確認。原画像・QA・Prompt・Character・Workflow・Model・Job変更0。DB integrity ok / FK違反0。
+
+使い方・ルール・制限・復元手順：[QUALITY_GATE.md](QUALITY_GATE.md)。
+
 ## Phase B-3 — Generation QA（2026-09-25）
 
 B-2はユーザー指示により保留。既存実装を保持し、そのコードは変更していない。B-3を独立Featureとして実装。総合判定は部分成功。B-4には進んでいない。
