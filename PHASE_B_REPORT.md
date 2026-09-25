@@ -1,5 +1,49 @@
 # Phase B report
 
+## Phase B-5 — Character Manager Advanced（2026-09-26）
+
+基本スコープ成功。既存Character Managerの機能とデータを維持して拡張。生成・学習・一括解析は実行していない。
+
+| # | 項目 | 結果 |
+|---|---|---|
+|1|B-5|成功。既存Feature内を拡張、基本CPUスコープを実装・検証|
+|2|Overview|Main Reference、種類別件数、更新日、Profile/Coverage/Dataset/QA/Methodsを表示|
+|3|Profile completeness|Defined / Missing / Unknown。品質scoreではない|
+|4|Reference metadata|既存field再利用＋style/quality/sheet/lineage/関連IDs/caption/tags/sidecar|
+|5|Coverage presets|General / LoRA / FaceSwap / Character Sheet。config化|
+|6|Missing References|Presetごとの不足slotとLOCK付きPrepare Generation。生成は実行しない|
+|7|Character Sheet|同じReferences内で管理、included views/複数slot寄与。自動分割なし|
+|8|Synthetic Reference|種類badgeとCoverage内訳を保持、Originalと信頼を分離|
+|9|Synthetic lineage|親Reference IDs、同じCharacterの親存在・循環を検証|
+|10|Dataset distribution|view/framing/expression/clothing分布|
+|11|LoRA readiness|選択済み候補のGOOD / AVAILABLE / LOW / MISSING|
+|12|FaceSwap readiness|顔向き・表情のslotで評価。画像精度保証ではない|
+|13|Dataset selection|用途別選択は初期OFF、Syntheticは明示opt-in時のみ、REJECT除外|
+|14|QA relation|Character ID完全一致、保存QA履歴・件数・Issue/LOCK/関連情報を実表示|
+|15|Quality Gate relation|保存GateのDecision/preset/reasons/user override表示。再計算0|
+|16|Reference quality status|UNREVIEWED/PASS/REVIEW/REJECTを手動保存。QAから自動更新しない|
+|17|Preferred References|Face Identity / Full Body / Clothing / Style。Mainと別管理|
+|18|Consistency Methods|既存Methods保持、要件/Training/Reference Type/特性をPropertiesで管理、ランキングなし|
+|19|Model Registry relation|location IDとcache metadata。OFFLINEはUNKNOWN、再hash/scanなし|
+|20|Workflow relation|登録IDとcache snapshot。再scan/実行なし|
+|21|Prompt generation|既存dialectを使うCPU 11 blocks。Scene/Action/Clothing/Expression/Camera/Reference/Method|
+|22|LOCK preservation|生成時維持、衣装/表情LOCKへの上書き拒否、編集保存時のLOCK値削除を検知|
+|23|VARIABLE override|衣装変更をfixtureと実UIで確認|
+|24|Prompt Library save|Profile/Reference/Method/Workflow/Model関連snapshot付き新規保存。画像copyなし|
+|25|Search / Filter|Character検索とGlobal Search characters providerを拡張。metadataページごとに評価|
+|26|Bonsai OFF|Overview/Coverage/Dataset/QA/Prompt保存をCPUで利用可能。実画面確認|
+|27|Runtime / VRAM|新GPU処理なし。既存Analyzeだけ共通Job/Leaseを維持。AI実機試験は今回未実施|
+|28|大規模再解析|0|
+|29|Model / image hash再計算|0。Asset IDと既知SHAだけ参照|
+|30|Existing data preservation|既存45tableの旧行変更・欠落0。ID/Profile/LOCK/References/Methods/Analyses/relations保全|
+|31|New package/model|0|
+|32|Existing Feature regression|92テスト＋既存Character検証スクリプト成功。DB integrity ok / FK違反0|
+|33|Known Issues|metadata依存のReadiness、実AI精度未評価、Sheet分割/Export/学習/生成実行なし。Advanced新規Promptは参照ID保存で画像thumbnail複製なし|
+|34|Phase B次工程開始可能か|手動Reference整備・選択・Prompt準備を行う基盤あり。自動品質保証/学習実行は別途検証が必要。次工程未着手|
+|35|Backup / rollback|開始4b1dfcf。C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-5-20260925-235941。追加schema、現状退避後の復元手順を記載|
+
+TEST A/B/C/F/I/J/L/M/Nを実UI/APIで確認。D/E/G/H/Kと不正lineage/競合/関連付けは隔離DB fixtureで確認。Oは関連回帰。実UI確認Prompt `b7f5ba93268b4891b7cac4c6581af364` を新規追加し、既存Promptを上書きしていない。Asset・Job件数は不変。詳細：[CHARACTER_MANAGER.md](CHARACTER_MANAGER.md)。
+
 ## Phase B-4 — Negative / Quality Gate（2026-09-25）
 
 基本スコープ成功。任意のBonsai文章改善は省略し、CPUルール・保存・検索・Copyを提供。B-3の既存QAとB-2の既存実装を保全。次Phaseへは進んでいない。

@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "profile_categories": [
+    "FACE",
+    "HAIR",
+    "EYES",
+    "SKIN",
+    "BODY",
+    "CLOTHING",
+    "ACCESSORIES",
+    "STYLE"
+  ],
+  "slots": {
+    "face_front": {
+      "label": "Face FRONT",
+      "view_angle": "FRONT",
+      "frames": [
+        "FACE",
+        "HEAD_SHOULDERS",
+        "BUST"
+      ]
+    },
+    "face_left_45": {
+      "label": "Face LEFT_45",
+      "view_angle": "LEFT_45",
+      "frames": [
+        "FACE",
+        "HEAD_SHOULDERS",
+        "BUST"
+      ]
+    },
+    "face_right_45": {
+      "label": "Face RIGHT_45",
+      "view_angle": "RIGHT_45",
+      "frames": [
+        "FACE",
+        "HEAD_SHOULDERS",
+        "BUST"
+      ]
+    },
+    "face_left_profile": {
+      "label": "Face LEFT_PROFILE",
+      "view_angle": "LEFT_PROFILE",
+      "frames": [
+        "FACE",
+        "HEAD_SHOULDERS",
+        "BUST"
+      ]
+    },
+    "face_right_profile": {
+      "label": "Face RIGHT_PROFILE",
+      "view_angle": "RIGHT_PROFILE",
+      "frames": [
+        "FACE",
+        "HEAD_SHOULDERS",
+        "BUST"
+      ]
+    },
+    "bust": {
+      "label": "BUST",
+      "framing": "BUST"
+    },
+    "cowboy": {
+      "label": "COWBOY",
+      "framing": "COWBOY"
+    },
+    "full_body": {
+      "label": "FULL_BODY",
+      "framing": "FULL_BODY"
+    },
+    "back_full_body": {
+      "label": "BACK_FULL_BODY",
+      "framing": "BACK_FULL_BODY"
+    },
+    "expression_neutral": {
+      "label": "Expression neutral",
+      "expression": "neutral"
+    },
+    "expression_smile": {
+      "label": "Expression smile",
+      "expression": "smile"
+    },
+    "expression_angry": {
+      "label": "Expression angry",
+      "expression": "angry"
+    }
+  },
+  "presets": {
+    "general": {
+      "label": "General Character",
+      "slots": [
+        "face_front",
+        "face_left_45",
+        "face_right_45",
+        "face_left_profile",
+        "face_right_profile",
+        "full_body"
+      ]
+    },
+    "lora": {
+      "label": "LoRA Dataset",
+      "slots": [
+        "face_front",
+        "face_left_45",
+        "face_right_45",
+        "face_left_profile",
+        "face_right_profile",
+        "bust",
+        "cowboy",
+        "full_body",
+        "back_full_body",
+        "expression_neutral",
+        "expression_smile",
+        "expression_angry"
+      ]
+    },
+    "faceswap": {
+      "label": "FaceSwap",
+      "slots": [
+        "face_front",
+        "face_left_45",
+        "face_right_45",
+        "face_left_profile",
+        "face_right_profile",
+        "expression_neutral",
+        "expression_smile",
+        "expression_angry"
+      ]
+    },
+    "sheet": {
+      "label": "Character Sheet",
+      "slots": [
+        "face_front",
+        "face_left_profile",
+        "face_right_profile",
+        "full_body",
+        "back_full_body"
+      ]
+    }
+  },
+  "readiness_good_count": 1
+}

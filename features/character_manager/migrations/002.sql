@@ -1,0 +1,2 @@
+CREATE TABLE character_reference_details(reference_id TEXT PRIMARY KEY, character_id TEXT NOT NULL, metadata_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, FOREIGN KEY(reference_id) REFERENCES character_references(id), FOREIGN KEY(character_id) REFERENCES characters(id));
+CREATE TABLE character_preferences(character_id TEXT PRIMARY KEY, metadata_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, FOREIGN KEY(character_id) REFERENCES characters(id));

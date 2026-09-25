@@ -179,3 +179,9 @@ Character / Promptは既存公開Service、Workflow / Modelはowner内の新規q
 17番目のFeatureとして02 IMAGE / VIDEOへ追加。B-3時点で未実装だったGateを独立したCPU同期Featureとして提供する。保存済みQA→公開契約→ルールEngine→Gate Repository→UI/Search。判定・Source Trust・用途preset・候補templateはversioned configで管理。Generation QAはread-only gate_public契約とOpen Quality Gate導線のみ追加し、解析ロジック・保存済みQAは変更しない。
 
 Multi Caption既存dialectを公開契約で再利用。GateはQA/ルールsnapshotとhash/versionを保持し、CURRENT/STALE/SOURCE_UNAVAILABLEを判別する。DecisionはGate user > QA user > source-aware ruleの順で優先。追加tableはquality_gate_runs。原Prompt書込はせずCopy提案まで。任意Bonsai refinementは未実装で、画像再解析・VRAM使用・ComfyUI実行・Model/Workflow hash/scanは0。詳細・制限・復元手順は[QUALITY_GATE.md](QUALITY_GATE.md)。
+
+## Phase B-5 — Character Manager Advanced
+
+既存Character Manager内を拡張し、Feature数は17のまま。Overview / Profile / References / Coverage / Consistency / Dataset / QA Historyを維持・追加。owner内のadvanced service/repository、coverage、prompting、relationsとfrontend advanced moduleへ分離する。既存schemaは保持し、character_reference_details / character_preferencesを追加。Dataset用途選択とSynthetic opt-in、Sheet複数slot、親参照系譜、用途別Preferred、metadata Readinessを管理する。
+
+Generation QA / Quality Gate / Multi Captionのowner公開契約で保存履歴・結果を取得。Model/Workflowは既存qa_public cache snapshot、Asset IDはAssetService.find_registeredのmetadata照合のみ。CharacterとQAの循環dependencyを作らず、利用時に公開serviceを解決する。全画像再解析・hash・ComfyUI実行は0。PromptはCPUの11 blocks、LOCK保護とVARIABLE入力、Profile/Reference/Method/Workflow/Model snapshot付き新規保存。Reference画像は再copyせずID関連を保持する。詳細・制限・rollbackは[CHARACTER_MANAGER.md](CHARACTER_MANAGER.md)。

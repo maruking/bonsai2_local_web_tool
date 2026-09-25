@@ -103,6 +103,10 @@ class AssetService:
         self.repository.status(ident,'failed',reason)
     def get_asset(self, ident):return self.repository.get(ident)
     def get_metadata(self, ident):return self.get_asset(ident)
+    def find_registered(self, root_id, relative_path):
+        """Read cached identity only, without file reads, registration or hashing."""
+        row=self.repository.find(root_id,relative_path)
+        return row['id'] if row else None
     def list_assets(self, limit=25, offset=0):
         """Bounded public metadata for feature asset pickers, without local paths."""
         rows=self.repository.list(limit=min(50,max(1,int(limit))),offset=max(0,int(offset)),status='ready')

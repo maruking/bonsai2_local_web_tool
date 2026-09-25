@@ -53,3 +53,9 @@ class Repository:
    c=json.loads(r['context_json']);issues=json.loads(r['issues_json']);high=sum(i.get('override_severity',i['severity'])=='HIGH' and i['status']!='Dismissed' for i in issues)
    items.append(result('generation_qa','generation_qa',r['id'],r['filename'],r['notes'] or r['decision'],'qa_report',metadata=dict(preview_asset_id=r['preview_asset_id'],created=r['created'],mode=r['mode'],decision=r['decision'],high_count=high,character=c.get('character',{}).get('name',''),model=c.get('model',{}).get('filename',c.get('prompt',{}).get('model','')),workflow=c.get('workflow',{}).get('name',''))))
   return page(items,q)
+
+ def character_history(self,cid,offset=0):
+  with self.database.connect() as con:
+   rows=con.execute("SELECT id FROM generation_qa_runs WHERE json_extract(context_json,'$.character.id')=? ORDER BY created DESC LIMIT 21 OFFSET ?",(cid,offset)).fetchall()
+   counts={r[0]:r[1] for r in con.execute("SELECT decision,count(*) FROM generation_qa_runs WHERE json_extract(context_json,'$.character.id')=? GROUP BY decision",(cid,))}
+  return dict(items=[self.get(r['id']) for r in rows[:20]],counts=counts,next_offset=offset+20 if len(rows)>20 else None)

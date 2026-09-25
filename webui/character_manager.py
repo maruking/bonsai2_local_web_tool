@@ -26,8 +26,8 @@ from backend.public import workbench
 ROOT=Path(__file__).resolve().parents[3]
 ASSETS=storage.root('characters')
 DB=storage.root('shared_data')/'maru_workbench.db'
-TYPES=('ORIGINAL','CHARACTER_SHEET','SYNTHETIC','GENERATED_RESULT','OTHER')
-ANGLES=('FRONT','LEFT_45','RIGHT_45','LEFT_PROFILE','RIGHT_PROFILE','BACK','UNKNOWN')
+TYPES=('ORIGINAL','CHARACTER_SHEET','SYNTHETIC','GENERATED_RESULT','DATASET','OTHER')
+ANGLES=('FRONT','LEFT_45','RIGHT_45','LEFT_PROFILE','RIGHT_PROFILE','BACK','TOP','BOTTOM','UNKNOWN')
 FRAMES=('FACE','HEAD_SHOULDERS','BUST','UPPER_BODY','COWBOY','FULL_BODY','BACK_FULL_BODY','OTHER')
 SOURCES=('ORIGINAL','CHARACTER_SHEET','SYNTHETIC','USER_DEFINED','INFERRED')
 TARGETS=('sdxl','pony','flux','krea2','generic')
@@ -132,7 +132,7 @@ def add_reference(body):
     _,media=uploads.decode_image(raw,uploads.UploadPolicy(12*1024**2,40_000_000))
     width,height=media['width'],media['height']
     with repository().session(write=True) as db:character(cid,db)
-    group={'ORIGINAL':'original','CHARACTER_SHEET':'sheets','SYNTHETIC':'synthetic','GENERATED_RESULT':'generated','OTHER':'other'}[rtype]
+    group={'ORIGINAL':'original','CHARACTER_SHEET':'sheets','SYNTHETIC':'synthetic','GENERATED_RESULT':'generated','DATASET':'dataset','OTHER':'other'}[rtype]
     folder=ASSETS/cid/group;folder.mkdir(parents=True,exist_ok=True);asset=uuid.uuid4().hex+ext;path=folder/asset
     stored=assets_service().store_asset(raw,'characters',ext,relative_path=f'{cid}/{group}/{asset}',source='character_manager',role='reference',kind='original')
     rid=uuid.uuid4().hex
@@ -179,7 +179,7 @@ def coverage(refs):
             if kind=='clothing' and (not r['clothing'] or (key=='SIDE' and r['view_angle'] not in ('LEFT_45','RIGHT_45','LEFT_PROFILE','RIGHT_PROFILE')) or (key!='SIDE' and r['view_angle']!=key)):continue
             if face and r['framing'] not in ('FACE','HEAD_SHOULDERS','BUST'):continue
             found.append(r)
-        priority={'ORIGINAL':0,'CHARACTER_SHEET':1,'SYNTHETIC':2,'GENERATED_RESULT':3,'OTHER':4}
+        priority={'ORIGINAL':0,'CHARACTER_SHEET':1,'SYNTHETIC':2,'GENERATED_RESULT':3,'DATASET':4,'OTHER':5}
         best=min(found,key=lambda r:priority[r['type']]) if found else None
         cells.append({'label':label,'status':best['type'] if best else 'MISSING','reference_id':best['id'] if best else None})
     return {'slots':cells,'present':sum(c['status']!='MISSING' for c in cells),'total':len(cells),

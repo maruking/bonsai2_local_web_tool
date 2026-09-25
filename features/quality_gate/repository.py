@@ -61,3 +61,10 @@ class Repository:
             items.append(result('quality_gate', 'quality_gate', row['id'], qa.get('filename', qa['id']),
                                 row['notes'] or row['decision'], 'quality_gate', metadata=meta))
         return page(items, query)
+
+
+    def character_history(self,cid,offset=0):
+     with self.database.connect() as con:
+      rows=con.execute("SELECT id FROM quality_gate_runs WHERE json_extract(qa_json,'$.context.character.id')=? ORDER BY created DESC LIMIT 21 OFFSET ?",(cid,offset)).fetchall()
+      counts={r[0]:r[1] for r in con.execute("SELECT decision,count(*) FROM quality_gate_runs WHERE json_extract(qa_json,'$.context.character.id')=? GROUP BY decision",(cid,))}
+     return dict(items=[self.get(r['id']) for r in rows[:20]],counts=counts,next_offset=offset+20 if len(rows)>20 else None)

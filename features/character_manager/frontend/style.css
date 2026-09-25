@@ -26,3 +26,10 @@
 [data-feature="character_manager"] #character-output{width:100%;box-sizing:border-box}
 @media(max-width:800px){[data-feature="character_manager"] .character-layout{grid-template-columns:1fr}
 }
+
+[data-feature="character_manager"] .character-advanced {border-top:1px solid #b6c1b2;margin-top:18px;padding-top:12px;}
+[data-feature="character_manager"] .character-advanced label {display:block;margin:8px 0;}
+[data-feature="character_manager"] .character-advanced table {width:100%;border-collapse:collapse;}
+[data-feature="character_manager"] .character-advanced th,[data-feature="character_manager"] .character-advanced td {text-align:left;padding:6px;border-bottom:1px solid #ccd4c8;}
+[data-feature="character_manager"] .character-advanced img {width:90px;max-height:90px;object-fit:contain;}
+[data-feature="character_manager"] .character-advanced pre {white-space:pre-wrap;overflow-wrap:anywhere;}
