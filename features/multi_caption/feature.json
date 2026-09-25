@@ -1,0 +1,8 @@
+{
+  "id":"multi_caption","version":"1.0.0","manifest_version":1,"name":"Multi Caption",
+  "section":"image_video","order":35,"page_route":"/multi-caption",
+  "frontend":{"entry":"features/multi_caption/frontend/entry.js","template":"features/multi_caption/frontend/view.html","style":["features/multi_caption/frontend/style.css"],"mode":"esm"},
+  "api_prefix":"/api/multi_caption","backend_entry":"features/multi_caption/backend.py","vram":"none",
+  "operations":{"wd14":{"vram":"none"},"bonsai_vision":{"vram":"required","runtime":"bonsai"},"browse":{"vram":"none"},"save":{"vram":"none"}},
+  "provides":["multi_caption"],"requires":["workbench","prompt_library"],"optional":["character_manager","workflow_library"],"default_enabled":true
+}

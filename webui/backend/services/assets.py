@@ -103,6 +103,10 @@ class AssetService:
         self.repository.status(ident,'failed',reason)
     def get_asset(self, ident):return self.repository.get(ident)
     def get_metadata(self, ident):return self.get_asset(ident)
+    def list_assets(self, limit=25, offset=0):
+        """Bounded public metadata for feature asset pickers, without local paths."""
+        rows=self.repository.list(limit=min(50,max(1,int(limit))),offset=max(0,int(offset)),status='ready')
+        return [{k:r[k] for k in ('id','relative_path','mime','width','height','source','created_at')} for r in rows]
     def resolve_asset(self, ident):
         value=self.get_asset(ident)
         if value['status']!='ready':raise ValueError('Asset is not ready')

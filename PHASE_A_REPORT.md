@@ -1,5 +1,42 @@
 # Phase A report — 2026-09-23
 
+## Phase B-1 — Multi Caption（2026-09-25）
+
+実装と最小検証を完了。実機Vision試験のみGPU保護により未実施のため、総合判定は部分成功。Phase B-2には進んでいない。使い方と詳細は[MULTI_CAPTION.md](MULTI_CAPTION.md)。
+
+| # | 項目 | 結果 |
+|---|---|---|
+|1|全体|部分成功。機能実装済み、Vision実機比較は未検証|
+|2|利用可能Engine|WD14。Bonsai VisionはBonsai起動と既存GPU保護条件に依存|
+|3|未設定Engine|JoyCaption / Florence-2。追加downloadなし|
+|4|WD14|既存ONNX / CPUで実画像2.6秒、全スコアと閾値通過タグ保存|
+|5|JoyCaption|NOT_CONFIGURED表示|
+|6|Florence-2|NOT_CONFIGURED表示|
+|7|Bonsai Vision|公開Service・構造化解析を実装。OFF時UNAVAILABLE。実機試験はComfyUI等起動中のため未実施|
+|8|Raw比較|Engine別カード、状態・時間・error、raw JSON参照。複数Engine経路はfixture検証|
+|9|統合|raw / normalized / final分離、WDタグ・Vision観察優先、出典と人数差表示|
+|10|Pony|観察タグ列。架空の品質タグ追加なし|
+|11|SDXL|編集可能な説明文preset|
+|12|FLUX|編集可能な自然文preset。実画面で最新編集保存確認|
+|13|Krea2|自然文preset。初期文はFLUXと共通、固有モデル最適化は未評価|
+|14|Negative / Avoid|観察要素に基づく予防候補。根拠なしの場合は空|
+|15|Prompt Library|個別/5variant保存、原本copy・参照画像・metadata。実QA Prompt 1件追加|
+|16|Session|永続履歴、Draft、version競合検出。移動・reload後復元確認|
+|17|Character|手動IDとsnapshot関連。正本自動反映なし|
+|18|Workflow|手動ID関連。Workflow原本・実行系は変更なし|
+|19|Search|Feature内検索とGlobal Search Provider。結果→Session遷移確認|
+|20|Job / Runtime / VRAM|既存Jobs / Tool Adapter / Lease利用。WDのみCPU、Vision選択時GPU|
+|21|OFF時|閲覧・検索・編集・保存・WD14は可。Vision選択不可|
+|22|既存データ|既存業務行保持、DB integrity ok / FK違反0。別RAG refreshの索引更新を区別して記録|
+|23|追加package|なし。モデル追加・全drive scan・大規模hashなし|
+|24|回帰|関連自動テスト69件通過。WD14実行とUI保存・復元・検索も確認|
+|25|制限|Vision実機品質未評価、Joy/Florence未設定、手動関連、raw参照は外部exportだけでは移送保証なし|
+|26|B-2準備|raw/構造化/用途別Prompt、公開Serviceと手動関連境界を用意。B-2未着手|
+|27|Backup / rollback|phase-b-1-20260925-194604、開始前2f2178a。完全復元は開始後データも退避してから。詳細はMULTI_CAPTION.md|
+
+検証用Session: ad854d31bbb8481297e198229d5d1585。Prompt: 83e2658375544b5888a6407d223c7d86。
+以下のPhase A記録は当時の結果を保持している。A-4の後日のBAT正常終了と、Workbenchへの全診断取込完了は同義ではなく、後者はB-1の対象外。
+
 ## Phase A-4 — Model Registry（2026-09-24）
 
 03 LIBRARYに独立Model Registry Featureを追加。R4 / SB / GDを設定し、正本はFilesystem、既存PowerShellによるMaintenance結果を共有DBのFeature-owned tablesへ投影する。DB即時表示＋背景Quick、明示Full、Directory Tree、検索filter/sort、Model詳細、重複、Archive診断、Run History、Storage Settingsを実装。Modelファイルの移動・削除・Archiveは行わない。

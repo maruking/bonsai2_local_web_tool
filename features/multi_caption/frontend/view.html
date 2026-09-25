@@ -1,0 +1,34 @@
+<section class="utility-panel mc-panel">
+  <h2>Multi Caption</h2><p>Engineごとの観察結果を比較し、用途別Promptを編集・保存します。8 MiB / 20 MPまで。</p>
+  <p id="mc-notice" class="utility-notice" role="status"></p>
+  <div class="mc-columns">
+    <section class="utility-card"><h3>1. SOURCE</h3>
+      <label id="mc-drop" class="utility-drop">Drop PNG / JPEG / WEBP<input id="mc-upload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label>Existing Asset<select id="mc-assets"><option value="">Select Asset</option></select></label>
+      <button id="mc-assets-prev">Previous assets</button><button id="mc-assets-next">Next assets</button>
+      <p id="mc-source-name"></p><img id="mc-preview" alt="Source image preview" hidden>
+    </section>
+    <section class="utility-card"><h3>2. ENGINES</h3><div id="mc-engines"></div>
+      <button id="mc-check-engines">Refresh engine status</button>
+      <label>WD14 general threshold<input id="mc-general" type="number" min="0" max="1" step="0.05" value="0.35"></label>
+      <label>WD14 character threshold<input id="mc-character-threshold" type="number" min="0" max="1" step="0.05" value="0.85"></label>
+      <div class="button-row"><button id="mc-run-all" class="primary">Run All Available</button><button id="mc-run-selected">Run Selected Engines</button><button id="mc-cancel" disabled>Cancel</button></div>
+      <p class="hint">Bonsai VisionのみGPUを使用します。Bonsai OFF時は選択不可。Engineは順番に実行します。</p>
+    </section>
+  </div>
+  <h3>3. RESULTS — Engine comparison</h3><div id="mc-results" class="mc-columns"></div>
+  <h3>4. MERGED OUTPUT</h3><p class="hint">観察・タグ由来の下書きです。Negative / Avoidは予防候補であり、入力画像の欠陥の断定ではありません。</p>
+  <p id="mc-conflicts"></p><div id="mc-outputs" class="mc-columns"></div>
+  <details><summary>Structured JSON / provenance</summary><textarea id="mc-structured" readonly rows="12"></textarea><button id="mc-copy-json">Copy JSON</button></details>
+  <section class="utility-card"><h3>5. ACTIONS</h3>
+    <label>Title<input id="mc-title" maxlength="160"></label><label>Notes<textarea id="mc-notes" maxlength="10000"></textarea></label>
+    <label>Tags (comma separated)<input id="mc-tags"></label>
+    <label>Character ID (optional, manual relation)<input id="mc-character-id" maxlength="200"></label>
+    <label>Workflow ID (optional, manual relation)<input id="mc-workflow-id" maxlength="200"></label>
+    <label>Prompt variant<select id="mc-variant"><option value="pony">Pony</option><option value="sdxl">SDXL</option><option value="flux">FLUX</option><option value="krea2">Krea2</option><option value="generic">Generic</option></select></label>
+    <div class="button-row"><button id="mc-save-session">Save Session</button><button id="mc-save-prompt">Save to Prompt Library</button><button id="mc-save-all">Save All Variants</button><button id="mc-remerge">Rebuild outputs from raw (replace edits)</button></div>
+    <div id="mc-saved-links"></div>
+  </section>
+  <h3>Execution History</h3><form id="mc-history-form"><label>Search sessions<input id="mc-query" maxlength="300"></label><button>Search</button></form>
+  <div id="mc-history"></div><button id="mc-prev">Previous</button><button id="mc-next">Next</button>
+</section>

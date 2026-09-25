@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-24。**Architecture Migration Stage 0〜6、Phase A-3 Workflow Library、Phase A-4 Model Registryを実装。実Archive資料でのRAG品質評価とVector導入は未実施。**
+更新日: 2026-09-25。**Architecture Migration Stage 0〜6、Phase A-3 Workflow Library、Phase A-4 Model Registry、Phase B-1 Multi Captionを実装。実Archive資料でのRAG品質評価とVector導入は未実施。**
 
 ## 技術構成
 
@@ -155,3 +155,9 @@ Chatは承認済み明示移行で29 chats / 56 messagesの全列・IDをコピ�
 `model_registry/001` はModel専用6テーブルを追加。Model identityとLocationを分け、hash未確認の仮Identityは同名だけで統合しない。ModelのmtimeとLast Usedは別項目。Workflow文中の参照日はWORKFLOW_REFERENCE/MEDIUMであり実行証拠ではない。Archiveは既存criteriaの診断のみで、ファイル操作ボタンは設けない。
 
 汎用 `Application.public_services` にowner公開契約を登録。Workflow Libraryの公開serviceが参照を返し、Model側だけが照合表を書き込む。Workflow Detail→Model、Model Detail→WorkflowのnavigationとRequired Models表示を接続。Global Searchの `models` Providerは一般DTOに絶対パスを含めない。中央Search Service/Shell/app.pyにModel固有ifを追加しない。詳細な正本・CLI互換・制限・rollbackは [MODEL_REGISTRY.md](MODEL_REGISTRY.md)。
+
+## Phase B-1 — Multi Caption
+
+14番目のFeatureとして02 IMAGE / VIDEOへ追加。`features/multi_caption/`がEngine adapter / raw→normalized→final変換 / Session Repository / UIを所有する。共有AssetServiceにページ付きlist_assetsを追加。Navigation・Searchはmanifest/Provider登録のみ。
+
+WD14は既存CPU workerをTool Adapterで利用。Visionを選んだJobだけ共通GPU lane / Bonsai Leaseを取得する。OFF時はVision選択不可。JoyCaptionとFlorence-2はNOT_CONFIGUREDで自動導入しない。追加schemaはmulti_caption_runs / multi_caption_engine_results。Prompt保存は公開Service経由で最新編集値・原本copy・参照画像・構造化snapshot・raw Asset参照を保持する。Character / Workflowは手動ID関連に留める。仕様・検証・rollbackは[MULTI_CAPTION.md](MULTI_CAPTION.md)。
