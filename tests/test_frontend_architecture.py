@@ -8,7 +8,7 @@ from backend.services.static import read_frontend
 class FrontendArchitectureTests(unittest.TestCase):
  def test_every_feature_owns_module_template_and_scoped_style(self):
   registry=Registry(P).discover();self.assertFalse(registry.errors)
-  self.assertEqual(len(registry.features),14)
+  self.assertEqual(len(registry.features),15)
   for f in registry.features:
    front=f.manifest['frontend'];self.assertEqual(front['mode'],'esm')
    for path in [front['entry'],front['template'],*front['style']]:self.assertTrue(path.startswith(f'features/{f.id}/frontend/'))

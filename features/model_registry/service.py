@@ -26,6 +26,12 @@ class ModelService:
         rows=self.repository.locations();aliases=self.repository.aliases();states={s['code']:s['availability'] for s in self.repository.overview()['storages']}
         for s in self.config()['storages']:states.setdefault(s['code'],'UNKNOWN')
         return [match(r,rows,aliases,states) for r in self.workflow.references() if r['workflow_id']==workflow_id]
+    def match_references(self, references):
+        """Match a selected workflow snapshot against cached registry data; no scan/hash."""
+        rows=self.repository.locations();aliases=self.repository.aliases()
+        states={s['code']:s['availability'] for s in self.repository.overview()['storages']}
+        for s in self.config()['storages']:states.setdefault(s['code'],'UNKNOWN')
+        return [match(ref,rows,aliases,states) for ref in references]
     def run(self,ctx,body):
         if not self.lock.acquire(False):raise ValueError('Model maintenance already running')
         cfg=getattr(ctx,'job',{}).get('config',{}).get('feature') or self.config()

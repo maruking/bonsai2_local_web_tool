@@ -1,0 +1,6 @@
+[data-feature="workflow_analyzer"] .wa-panel{max-width:1400px;margin:auto}
+[data-feature="workflow_analyzer"] .utility-card{margin:16px 0;padding:18px}
+[data-feature="workflow_analyzer"] pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
+[data-feature="workflow_analyzer"] select{max-width:100%}
+[data-feature="workflow_analyzer"] button{margin:4px}
+[data-feature="workflow_analyzer"] article{border-bottom:1px solid #cad4c5;padding:10px 0}

@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-25。**Architecture Migration Stage 0〜6、Phase A-3 Workflow Library、Phase A-4 Model Registry、Phase B-1 Multi Captionを実装。実Archive資料でのRAG品質評価とVector導入は未実施。**
+更新日: 2026-09-25。**Architecture Migration Stage 0〜6、Phase A-3 Workflow Library、Phase A-4 Model Registry、Phase B-1 Multi Caption、Phase B-2 Workflow Analyzerを実装。実Archive資料でのRAG品質評価とVector導入は未実施。**
 
 ## 技術構成
 
@@ -161,3 +161,9 @@ Chatは承認済み明示移行で29 chats / 56 messagesの全列・IDをコピ�
 14番目のFeatureとして02 IMAGE / VIDEOへ追加。`features/multi_caption/`がEngine adapter / raw→normalized→final変換 / Session Repository / UIを所有する。共有AssetServiceにページ付きlist_assetsを追加。Navigation・Searchはmanifest/Provider登録のみ。
 
 WD14は既存CPU workerをTool Adapterで利用。Visionを選んだJobだけ共通GPU lane / Bonsai Leaseを取得する。OFF時はVision選択不可。JoyCaptionとFlorence-2はNOT_CONFIGUREDで自動導入しない。追加schemaはmulti_caption_runs / multi_caption_engine_results。Prompt保存は公開Service経由で最新編集値・原本copy・参照画像・構造化snapshot・raw Asset参照を保持する。Character / Workflowは手動ID関連に留める。仕様・検証・rollbackは[MULTI_CAPTION.md](MULTI_CAPTION.md)。
+
+## Phase B-2 — Workflow Analyzer
+
+15番目のFeatureとして04 COMFYUIへ追加。Workflow Library Detailからrecord IDを渡して開く。構造解析はCPU、Explain / Askのみ共通Job / Bonsai Lease。中央Shell / app.py / Router / SearchのFeature固有分岐追加なし。
+
+Workflow Library所有の公開analysis_source / current_hash / searchとstructure.py、Model Registry公開match_referencesを通して他Featureを利用。Analyzerは役割分類 / 潜在問題 / 一般Parameter guidance / context制限 / Repository / frontendを分離。原本読取りとhashは選択1件のみ。追加schemaはworkflow_analyses / workflow_analysis_explanations / workflow_parameter_notes。内部Subgraph展開は未対応、UNKNOWNとして保持する。詳細は[WORKFLOW_ANALYZER.md](WORKFLOW_ANALYZER.md)、22項目報告は[PHASE_B_REPORT.md](PHASE_B_REPORT.md)。

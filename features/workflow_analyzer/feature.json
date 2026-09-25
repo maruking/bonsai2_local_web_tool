@@ -1,0 +1,8 @@
+{
+ "id":"workflow_analyzer","version":"1.0.0","manifest_version":1,"name":"Workflow Analyzer",
+ "section":"comfyui","order":10,"page_route":"/workflow-analyzer",
+ "frontend":{"entry":"features/workflow_analyzer/frontend/entry.js","template":"features/workflow_analyzer/frontend/view.html","style":["features/workflow_analyzer/frontend/style.css"],"mode":"esm"},
+ "api_prefix":"/api/workflow_analyzer","backend_entry":"features/workflow_analyzer/backend.py","vram":"conditional",
+ "operations":{"structure":{"vram":"none"},"explain":{"vram":"required","runtime":"bonsai"}},
+ "provides":["workflow_analyzer"],"requires":["workflow_library","model_registry","workbench"],"optional":[],"default_enabled":true
+}
