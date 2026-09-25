@@ -185,3 +185,10 @@ Multi Caption既存dialectを公開契約で再利用。GateはQA/ルールsnaps
 既存Character Manager内を拡張し、Feature数は17のまま。Overview / Profile / References / Coverage / Consistency / Dataset / QA Historyを維持・追加。owner内のadvanced service/repository、coverage、prompting、relationsとfrontend advanced moduleへ分離する。既存schemaは保持し、character_reference_details / character_preferencesを追加。Dataset用途選択とSynthetic opt-in、Sheet複数slot、親参照系譜、用途別Preferred、metadata Readinessを管理する。
 
 Generation QA / Quality Gate / Multi Captionのowner公開契約で保存履歴・結果を取得。Model/Workflowは既存qa_public cache snapshot、Asset IDはAssetService.find_registeredのmetadata照合のみ。CharacterとQAの循環dependencyを作らず、利用時に公開serviceを解決する。全画像再解析・hash・ComfyUI実行は0。PromptはCPUの11 blocks、LOCK保護とVARIABLE入力、Profile/Reference/Method/Workflow/Model snapshot付き新規保存。Reference画像は再copyせずID関連を保持する。詳細・制限・rollbackは[CHARACTER_MANAGER.md](CHARACTER_MANAGER.md)。
+# Phase B-6 — Clothing Analyzer (2026-09-26)
+
+`features/clothing_analyzer`を独立追加。manifestで02 IMAGE / VIDEOとSearch Providerへ登録する。中央Shell/router/navigationへのFeature分岐は追加しない。schema・prompting・relations・repository・service・frontendを分離。CPUの衣装編集/State/Promptと、Job Service GPU lane / Bonsai Runtime Leaseを使う選択画像1枚のVision解析を分ける。
+
+Analysisはclothing_analyses、Character-owned outfit snapshotはcharacter_clothing_states（Character Manager migration003）へ保存。Character/Multi Captionはowner公開clothing_public、QA/Gateは既存公開snapshot経由で参照する。適用済みmigrationは変更しない。再解析は候補のみ保存しUSER_DEFINEDを自動上書きしない。画像処理・segmentation・Mask生成は範囲外。
+
+詳細・制約・rollbackは[CLOTHING_ANALYZER.md](CLOTHING_ANALYZER.md)。

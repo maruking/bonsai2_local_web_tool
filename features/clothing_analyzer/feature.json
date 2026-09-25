@@ -1,0 +1,8 @@
+{
+ "id":"clothing_analyzer","version":"1.0.0","manifest_version":1,
+ "name":"Clothing Analyzer","section":"image_video","order":38,"page_route":"/clothing-analyzer",
+ "frontend":{"entry":"features/clothing_analyzer/frontend/entry.js","template":"features/clothing_analyzer/frontend/view.html","style":["features/clothing_analyzer/frontend/style.css"],"mode":"esm"},
+ "api_prefix":"/api/clothing_analyzer","backend_entry":"features/clothing_analyzer/backend.py","vram":"conditional",
+ "operations":{"edit":{"vram":"none"},"analyze":{"vram":"required","runtime":"bonsai"}},
+ "provides":["clothing_analyzer"],"requires":["workbench","character_manager","multi_caption","prompt_library","generation_qa","quality_gate"],"optional":[],"default_enabled":true
+}

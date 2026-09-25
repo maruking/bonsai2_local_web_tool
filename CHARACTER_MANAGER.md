@@ -92,3 +92,10 @@ Character一覧のSearch CharactersとGlobal Searchのcharacters providerでName
 ### Backup / rollback
 
 開始コミット `4b1dfcf`。バックアップは `C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-5-20260925-235941`（shared DB、config、3文書）。通常はB-5コミットのgit revertとWorkbench再起動でコードだけ戻し、追加tableは保持する。今回導入したDATASET/TOP/BOTTOM分類を実データへ設定した後に旧版へ戻す場合は旧版が扱えないため、先に対象metadataを退避・対応させる必要がある。今回の実データには新分類を設定していない。DB全体を開始前へ戻す場合はWorkbench停止・現状DB退避後のみ復元し、開始後の新規Prompt等を失う点を確認する。元画像/model/workflowを復元する操作は不要。
+# Phase B-6 — Clothing States (2026-09-26)
+
+References → Reference Quality / Sheet / Lineageの各カードに**Analyze Clothing**を追加。CharacterとReferenceを引き継いでClothing Analyzerを開く。GENERATED_RESULTも対象。遷移だけでは解析/State保存は実行しない。
+
+Clothing Analyzerで明示的に**Save as Character Clothing State**すると、Overviewの**Clothing States**に別snapshotとして表示される。State名・items内の色/素材/装飾・layers・reference IDs・source Asset・作成日時・notes・Profile/LOCKを保持する。所有テーブルはCharacter Managerのcharacter_clothing_states。既存Profile属性、Reference画像、旧clothing自由記述を変更しない。
+
+Preferred clothing Reference、Clothing LOCK警告、VARIABLE属性を解析側へ公開。StateはAnalysis Runと独立した不変snapshotで、更新ではなく新規State保存を使用する。詳細は[CLOTHING_ANALYZER.md](CLOTHING_ANALYZER.md)。

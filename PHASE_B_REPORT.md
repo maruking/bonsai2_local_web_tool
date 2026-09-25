@@ -160,3 +160,44 @@ B-1の記録は[PHASE_A_REPORT.md](PHASE_A_REPORT.md)、仕様は[MULTI_CAPTION.
 TEST A/B/C/D/E/F/I/J/KをUIまたはfixtureで確認。G/Hはcompletion fixtureによる経路確認までで、Bonsai実機は未検証。Lは関連69件の回帰試験。GPU保護を回避せず、ComfyUIは停止していない。
 
 Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引追加、モデル参照数更新を保全比較から区別した。DB integrity ok、FK違反0。使い方・制限・復元手順: [WORKFLOW_ANALYZER.md](WORKFLOW_ANALYZER.md)。
+# Phase B-6 completion report — 2026-09-26
+
+|#|報告項目|結果|
+|---|---|---|
+|1|B-6結果|実装・規定fixture・CPU UI検証は成功。実機Bonsai Visionの認識品質は未検証|
+|2|Clothing decomposition|複数item、未知null、候補確認→編集→保存|
+|3|Categories|18分類（HEADWEAR〜OTHER）|
+|4|Material|自由入力、AIはappearance-based estimate。組成/ブランドの断定なし|
+|5|Color|primary/secondary/accent、自然言語sourceと将来sampleを分離|
+|6|Pattern|自由入力・未知null|
+|7|Decoration|itemごとの独立配列|
+|8|Layer relation|inner/outer/over/under、item ID参照と検証|
+|9|Body region|11領域、複数指定、coverageは細部自由記述|
+|10|Condition|自由入力。normal/open/wet等を保持可能|
+|11|Character relation|公開context、Reference/Generated Result入力、Analyze Clothing導線|
+|12|Clothing State|Character所有の別テーブル、明示操作のみ新規snapshot保存。実書込は一時DBで検証|
+|13|LOCK / VARIABLE|VARIABLE編集可、Clothing LOCK警告、元Profileは不変|
+|14|Prompt variants|5 dialect、Tag/Natural/Structured、7ブロック|
+|15|Recolor preparation|current/target/recolorable。targetはユーザー指定のみ|
+|16|Inpaint preparation|edit/preserve文章。実行なし|
+|17|Mask instruction|可視衣装の文章指示。bbox/mask予約のみ|
+|18|QA relation|同じ画像の既存CLOTHING issueとitemを明示リンク|
+|19|Quality Gate relation|Avoid/Retry/LOCK/decisionの保存時snapshot|
+|20|Prompt Library|新規Prompt保存、Character/State/Asset/Target/Tags/items snapshot|
+|21|Multi Caption reuse|同一Asset IDの保存済み最大10件、補助参照。再実行0|
+|22|Search|Feature内およびGlobal Search、履歴・ページ送り|
+|23|Persistence|Analysis JSON/version、Character-owned State、Job永続化|
+|24|STALE|cached SHA/Profile/State比較。保存時と現在の差分表示|
+|25|Bonsai OFF|実画面で閲覧・編集・Prompt・編集準備・Gateリンクを確認|
+|26|Runtime / VRAM|既存Job Service GPU lane / Runtime Lease。実機Vision実行0、認識品質未検証|
+|27|Batch analysis|0|
+|28|Segmentation / mask generation|0|
+|29|Large scan/hash|0。既存DB SHAのみ利用。新規Uploadの通常Asset登録は別|
+|30|Existing data preservation|47既存テーブルの全行保持。migration2件追加、Analysis UI fixture1件、production State0件|
+|31|New package/model|0|
+|32|Regression|新規Python11、既存Python86、Node7、legacy Character単独script成功。Alias画面とReference導線を確認|
+|33|Known Issues|実機Vision品質未検証。LayerはJSON、QA/GateはID手入力、自動領域対応なし。DB未更新の外部画像変更はSTALE検知不可|
+|34|B-7 readiness|item/region/coverageと公開境界は利用可能。B-7作業は開始せず停止|
+|35|Backup / rollback|phase-b-6-20260926-002912。B-5 base e3a6635、追加schema保持のコードrevert。詳細はClothing説明書|
+
+詳細・操作手順: [CLOTHING_ANALYZER.md](CLOTHING_ANALYZER.md)。検証fixtureは実画像の服装認識成功を意味しない。既存Characterへの衣装登録や既存Promptの上書きは行っていない。

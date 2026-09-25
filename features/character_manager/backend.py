@@ -10,11 +10,15 @@ def routes(context):
     from .coverage import config
     from backend.services.search import Query
     advanced=Service(context.jobs.repository.database,context.jobs.assets,Relations(context.public_services))
+    context.public_services['character_manager']=advanced
     context.search.register("characters",advanced)
     service = context.legacy('character_manager', initialize=True)
     context.jobs.register('character_manager','analyze',lambda job,b:service.invoke('action',dict(b,action='analyze'),context.runtime),describe=lambda b:{'lane':'gpu','runtime_id':'bonsai','model_id':context.dependencies.config()['model'],'estimated_vram_mb':context.jobs.config['bonsai_estimated_vram_mb']},snapshot=lambda b:{'runtime':context.dependencies.config()})
     def action(body):
         op=body.get('action')
+        if op=='clothing-states':
+            from .clothing_public import states
+            return states(advanced,body['character_id'],body.get('offset',0))
         if op=='advanced-config':return config()
         if op=='advanced-get':return advanced.get(body['id'])
         if op=='advanced-reference':return advanced.save_reference(body)

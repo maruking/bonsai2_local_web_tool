@@ -1,0 +1,10 @@
+[data-feature="clothing_analyzer"] section {margin:1rem 0;padding:1rem;border:1px solid #586477;border-radius:.5rem;}
+[data-feature="clothing_analyzer"] label {display:inline-flex;flex-direction:column;gap:.3rem;margin:.4rem;max-width:100%;}
+[data-feature="clothing_analyzer"] input,[data-feature="clothing_analyzer"] select,[data-feature="clothing_analyzer"] textarea {max-width:100%;min-width:12rem;}
+[data-feature="clothing_analyzer"] textarea {width:38rem;}
+[data-feature="clothing_analyzer"] button {margin:.3rem;}
+[data-feature="clothing_analyzer"] img {max-width:240px;max-height:240px;object-fit:contain;display:block;}
+[data-feature="clothing_analyzer"] img[hidden] {display:none;}
+[data-feature="clothing_analyzer"] article {border:1px solid #586477;padding:.8rem;margin:.7rem 0;border-radius:.5rem;}
+[data-feature="clothing_analyzer"] pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto;}
+[data-feature="clothing_analyzer"] #cl-notice {position:sticky;top:0;background:var(--panel,#202632);padding:.7rem;z-index:2;}
