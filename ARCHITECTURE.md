@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-25。**Architecture Migration Stage 0〜6、Phase A-3 Workflow Library、Phase A-4 Model Registry、Phase B-1 Multi Caption、Phase B-2 Workflow Analyzerを実装。実Archive資料でのRAG品質評価とVector導入は未実施。**
+更新日: 2026-09-25。**Architecture Migration Stage 0〜6、Phase A-3 Workflow Library、Phase A-4 Model Registry、Phase B-1 Multi Caption、Phase B-2 Workflow Analyzer、Phase B-3 Generation QAを実装。B-2は保留・既存実装保持。実Archive資料でのRAG品質評価とVector導入は未実施。**
 
 ## 技術構成
 
@@ -167,3 +167,9 @@ WD14は既存CPU workerをTool Adapterで利用。Visionを選んだJobだけ共
 15番目のFeatureとして04 COMFYUIへ追加。Workflow Library Detailからrecord IDを渡して開く。構造解析はCPU、Explain / Askのみ共通Job / Bonsai Lease。中央Shell / app.py / Router / SearchのFeature固有分岐追加なし。
 
 Workflow Library所有の公開analysis_source / current_hash / searchとstructure.py、Model Registry公開match_referencesを通して他Featureを利用。Analyzerは役割分類 / 潜在問題 / 一般Parameter guidance / context制限 / Repository / frontendを分離。原本読取りとhashは選択1件のみ。追加schemaはworkflow_analyses / workflow_analysis_explanations / workflow_parameter_notes。内部Subgraph展開は未対応、UNKNOWNとして保持する。詳細は[WORKFLOW_ANALYZER.md](WORKFLOW_ANALYZER.md)、22項目報告は[PHASE_B_REPORT.md](PHASE_B_REPORT.md)。
+
+## Phase B-3 — Generation QA
+
+16番目のFeatureを02 IMAGE / VIDEOへ追加。conditional VRAM、TechnicalはCPU Job、意味的Vision QAはGPU Job / Runtime Lease。Metrics / 専用Face worker / Vision observations / user overridesを分離し、総合品質Scoreを作らない。既存ComfyUI OpenCV Haar CPUを再利用し、Identity/OCR等の未設定backendは明示する。
+
+Character / Promptは既存公開Service、Workflow / Modelはowner内の新規qa_public.pyによるcache snapshot契約を利用し、B-2既存コードは変更しない。世代ごとのcontextと原Issueを保持し、Accepted/Dismissed・Severity override・手動Decisionを別項目で保存。schemaはgeneration_qa_runs / generation_qa_observations。Search Providerは動的登録。原画像・Reference・Prompt・Workflow・Modelを書き換えず、自動修正やB-4 Quality Gateは追加しない。仕様は[GENERATION_QA.md](GENERATION_QA.md)、29項目報告は[PHASE_B_REPORT.md](PHASE_B_REPORT.md)。

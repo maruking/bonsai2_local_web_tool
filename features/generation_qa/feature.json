@@ -1,0 +1,43 @@
+{
+  "id": "generation_qa",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Generation QA",
+  "section": "image_video",
+  "order": 36,
+  "page_route": "/generation-qa",
+  "frontend": {
+    "entry": "features/generation_qa/frontend/entry.js",
+    "template": "features/generation_qa/frontend/view.html",
+    "style": [
+      "features/generation_qa/frontend/style.css"
+    ],
+    "mode": "esm"
+  },
+  "api_prefix": "/api/generation_qa",
+  "backend_entry": "features/generation_qa/backend.py",
+  "vram": "conditional",
+  "operations": {
+    "technical": {
+      "vram": "none"
+    },
+    "semantic": {
+      "vram": "required",
+      "runtime": "bonsai"
+    }
+  },
+  "provides": [
+    "generation_qa"
+  ],
+  "requires": [
+    "workbench",
+    "character_manager",
+    "prompt_library",
+    "workflow_library",
+    "model_registry"
+  ],
+  "optional": [
+    "multi_caption"
+  ],
+  "default_enabled": true
+}
