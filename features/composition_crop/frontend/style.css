@@ -1,0 +1,13 @@
+[data-feature="composition_crop"] section {margin:1rem 0;padding:1rem;border:1px solid #8e9c8a;border-radius:.5rem;}
+[data-feature="composition_crop"] label {display:inline-flex;flex-direction:column;gap:.3rem;margin:.4rem;max-width:100%;}
+[data-feature="composition_crop"] input,[data-feature="composition_crop"] select {max-width:100%;min-width:9rem;}
+[data-feature="composition_crop"] input[type="checkbox"] {min-width:0;}
+[data-feature="composition_crop"] button {margin:.3rem;}
+[data-feature="composition_crop"] .cc-preview {display:flex;flex-wrap:wrap;align-items:flex-start;gap:1rem;}
+[data-feature="composition_crop"] figure {margin:0;max-width:100%;flex:1 1 320px;}
+[data-feature="composition_crop"] canvas {max-width:100%;height:auto;border:1px solid #75856e;touch-action:none;}
+[data-feature="composition_crop"] pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto;}
+[data-feature="composition_crop"] article {border:1px solid #8e9c8a;padding:.6rem;margin:.5rem 0;}
+[data-feature="composition_crop"] img {max-width:140px;max-height:140px;object-fit:contain;}
+[data-feature="composition_crop"] textarea {width:38rem;max-width:100%;min-height:5rem;}
+[data-feature="composition_crop"] #cc-notice {padding:.5rem;background:#e7eedf;color:#263521;}

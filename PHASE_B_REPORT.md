@@ -201,3 +201,45 @@ Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引�
 |35|Backup / rollback|phase-b-6-20260926-002912。B-5 base e3a6635、追加schema保持のコードrevert。詳細はClothing説明書|
 
 詳細・操作手順: [CLOTHING_ANALYZER.md](CLOTHING_ANALYZER.md)。検証fixtureは実画像の服装認識成功を意味しない。既存Characterへの衣装登録や既存Promptの上書きは行っていない。
+# Phase B-7 completion report — 2026-09-26
+
+|#|報告項目|結果|
+|---|---|---|
+|1|B-7結果|実装・CPU UI・規定fixture検証は成功。実機Vision Reviewの説明品質は未検証|
+|2|CPU composition analysis|Pillow/NumPyと既存QA指標。選択1画像のみ|
+|3|Face positions|既存Haar公開adapterまたは同SHAのQA保存値。bbox/center/area/count|
+|4|Subject region|alpha foregroundまたはedge extent proxy。segmentationなし|
+|5|Margin metrics|四辺余白、中心偏差、低edge空白推定。根拠不明はUNKNOWN|
+|6|Headroom|顔候補から計算。過多/不足は潜在的問題として表示|
+|7|Aspect presets|1:1/4:3/3:2/16:9/9:16/2:3/3:4/4:5/21:9/Custom|
+|8|Crop candidates|Centered/Face Safe/Full Body Safe/Subject Focused、最大4件|
+|9|Face Safe|全検出顔と上marginが収まる場合のみ。複数顔が収まらなければ警告|
+|10|Full Body Safe|Full Body metadata＋alpha領域があり収まる場合のみ。情報不足では生成しない|
+|11|Clothing relation|保存済み衣装region/coverageから裾・左右の保守的警告|
+|12|Character relation|Main/Preferred、framing/view angleのsnapshot。既存Reference変更0|
+|13|Prompt relation|Reference入力とID/version/明示framing/shot_type。書戻し0|
+|14|QA relation|同画像のCOMPOSITION/FACE/BODY issue表示。QA再実行0|
+|15|Preview|Before overlay＋Crop Preview。Canvas表示のみ|
+|16|User adjustment|実画面でdrag/右下resize→USER_ADJUSTED保存|
+|17|Ratio lock|9:16固定をUI/Node/Pythonで検証。Pixel丸め誤差あり|
+|18|Pixel / normalized bounds|両方保存。EXIF適用、clamp、各辺16px以上、有限値検証|
+|19|Target resolution|Native/1024²/720×1280/1080×1920/1920×1080/Custom。計画のみ|
+|20|Upscale warning|必要倍率とUPSCALE_REQUIRED、2倍以上Large upscale required|
+|21|Image Tools integration|Source＋233,48 / 201×357px＋target引継ぎを実画面確認。最終実行前で停止|
+|22|Crop Plan persistence|composition_runs JSON/version、候補・選択・調整・理由・context|
+|23|Search / History|Feature内とGlobal Search。thumbnail/date/intent/ratio/Character/adjusted|
+|24|STALE|既存cached SHA、metadata snapshot差分。STALE Sourceの適用は拒否|
+|25|Bonsai OFF|CPU Analyze/Preview/保存/Image Tools引継ぎを実画面で確認|
+|26|Vision Review|既存候補ID/説明のみ。AI座標は採用せずPlan不変。実機品質未検証|
+|27|Runtime / VRAM|既存GPU Job/Runtime Lease、fixtureで取得/解放を検証|
+|28|Auto crop execution|0。production Crop実行0。隔離fixtureで明示実行のみ検証|
+|29|Batch analysis|0|
+|30|Large scan/hash|0。既存DB SHAのみ利用|
+|31|Source file changes|0。49既存テーブル全行保持。既存Asset/Job等も完全一致|
+|32|New package/model|0|
+|33|Existing Feature regression|新規Python13＋既存Python97＋Node9＋legacy Character script成功|
+|34|Known Issues|Haar/edge/alphaは候補・proxy。opaque画像のFull Body保証なし。Vision実機品質未検証。Image Toolsは原寸PNG Cropのみ|
+|35|B-8 readiness|Source/region/plan境界を利用可能。B-8実装には進まず停止|
+|36|Backup / rollback|phase-b-7-20260926-090558、基点f113b83。追加schema保持のコードrevert。詳細は専用説明書|
+
+操作・座標仕様・制約・rollback: [COMPOSITION_CROP.md](COMPOSITION_CROP.md)。UI fixtureの保存Plan1件とmigration履歴1件のみ追加し、既存画像/Character/Prompt/Clothing/QA/Gate/Workflow/Modelを書き換えていない。

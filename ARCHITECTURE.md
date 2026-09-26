@@ -192,3 +192,10 @@ Generation QA / Quality Gate / Multi Captionのowner公開契約で保存履歴�
 Analysisはclothing_analyses、Character-owned outfit snapshotはcharacter_clothing_states（Character Manager migration003）へ保存。Character/Multi Captionはowner公開clothing_public、QA/Gateは既存公開snapshot経由で参照する。適用済みmigrationは変更しない。再解析は候補のみ保存しUSER_DEFINEDを自動上書きしない。画像処理・segmentation・Mask生成は範囲外。
 
 詳細・制約・rollbackは[CLOTHING_ANALYZER.md](CLOTHING_ANALYZER.md)。
+# Phase B-7 — Composition / Crop (2026-09-26)
+
+独立Feature `features/composition_crop`を追加。geometry / metrics / candidates / relations / repository / service / frontend previewに分離し、registryが02 IMAGE / VIDEO、API、Search Providerを登録する。中央index/app/router/navigation/searchのFeature分岐追加なし。
+
+座標はEXIF適用済みPixelをCPUが決定。Generation QA公開composition_publicから既存metrics/顔worker、Clothing Analyzer公開snapshot、Character公開context、Prompt公開APIを再利用。composition_runsに候補と保存Planを保持する。Vision Reviewは既存GPU Job/Runtime Leaseで説明だけを補助する。
+
+Image Toolsは公開crop_publicから保存Planを読み、Source AssetとCrop座標を確認画面へ渡す。明示実行時のみImage Tools所有apply_crop_plan CPU Jobが既存CPU Crop処理を再利用して派生Assetへ保存する。引き渡し時の画像複製・一括走査・自動Cropなし。詳細は[COMPOSITION_CROP.md](COMPOSITION_CROP.md)。

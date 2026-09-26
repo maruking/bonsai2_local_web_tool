@@ -6,7 +6,7 @@ import uuid
 
 def context(service, cid):
     c=service.get(cid,False)
-    return {k:c[k] for k in ('id','name','attributes','references','preferences','advanced_updated_at')}
+    return {k:c[k] for k in ('id','name','attributes','references','preferences','advanced_updated_at','main_reference_id')}
 
 
 def states(service,cid,offset=0):
