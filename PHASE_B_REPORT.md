@@ -243,3 +243,53 @@ Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引�
 |36|Backup / rollback|phase-b-7-20260926-090558、基点f113b83。追加schema保持のコードrevert。詳細は専用説明書|
 
 操作・座標仕様・制約・rollback: [COMPOSITION_CROP.md](COMPOSITION_CROP.md)。UI fixtureの保存Plan1件とmigration履歴1件のみ追加し、既存画像/Character/Prompt/Clothing/QA/Gate/Workflow/Modelを書き換えていない。
+
+# Phase B-8 — Color Palette / Recolor (2026-09-26)
+
+実装・最小検証・Workbench再起動を完了。CPUのみ、Bonsai OFF。B-9には着手しない。操作と制約は[COLOR_RECOLOR.md](COLOR_RECOLOR.md)。
+
+|#|項目|結果|
+|---|---|---|
+|1|Implementation result|独立Feature追加。20 Features。中央分岐追加なし|
+|2|Palette extraction|Pillow/NumPy、最大512px、最大8色、透明除外、閾値設定|
+|3|Palette roles|PRIMARY / SECONDARY / ACCENT / BACKGROUND / UNKNOWN、編集可|
+|4|Background candidate|境界と占有率で候補分離。白背景80.66%の実画面確認|
+|5|RGB|0〜255とHEX、測定値保持|
+|6|HSV|Hue度、S/V%。無彩色のHue差はundefined flag|
+|7|Lab|sRGB D65→Lab。既知白/黒/赤の数値テスト|
+|8|Color names|小規模辞書＋無彩色判定。編集可、数値が正本|
+|9|Region analysis|全体/手動矩形。Pixelとnormalized bounds保存|
+|10|Crop Plan relation|B-7公開契約の保存範囲、STALE拒否。切出し画像保存0|
+|11|Clothing item relation|metadataと測定を分離。Maskなし全体補助/手動矩形を明記|
+|12|Character relation|Profile/Reference/State snapshot参照|
+|13|LOCK / VARIABLE|LOCKは指示を抑止し明示overrideのみ。VARIABLE通常扱い。Profile変更0|
+|14|Target color|HEX / RGB / picker、Source/Target swatch|
+|15|ΔE|CIE76。Small/Moderate/Large閾値config。白→navy約118.392|
+|16|Hue shift|最短角度[-180,180)、無彩色は意味なしとflag|
+|17|Saturation / Lightness|S/V差、L*/a*/b*差を保存表示|
+|18|Preserve luminance|初期true、陰影/皺の保持指示|
+|19|Preserve texture|初期true、質感/素材外観の保持指定|
+|20|Preserve pattern|初期true、刺繍/レース/柄/print保持|
+|21|Preserve region|face/skin/hair/background/accessories/other clothing。対象との矛盾拒否|
+|22|Recolor Recipe|色ごとchange/preserve、白→navy＋gold保持をテスト|
+|23|Prompt variants|Multi Caption公開dialect再利用。Pony/SDXLタグ、FLUX/Krea2/Generic自然文|
+|24|QA relation|保存済みCOLOR/LIGHTING/CLOTHINGを状態付き表示。再実行0|
+|25|Quality Gate relation|保存済みLOCK関連package/Avoid/Retry/REVIEW等を参照。Negative再生成0|
+|26|Prompt Library|metadata付き新規保存を一時DB検証。既存Prompt変更0|
+|27|Search / History|Global Provider＋履歴。Character/State/色名/HEX/Target/素材/notes|
+|28|Persistence|color_analyses JSON、created/updated/version、楽観競合検知。UI再起動復元確認|
+|29|STALE|既知Source SHA、Character/Clothing/State/Crop/QA/Gate snapshot差。大規模hashなし|
+|30|Bonsai OFF|実画面で分析/保存/Recipe/比較/復元を確認|
+|31|Runtime / VRAM|同期CPU。Lease0。画面GPU使用約2.0〜2.2GBは既存外部使用で、本FeatureのGPU処理なし|
+|32|Pixel recolor execution|0|
+|33|Mask generation|0|
+|34|Batch analysis|0|
+|35|Large scan/hash|0|
+|36|Existing data preservation|既存49テーブル全行一致。schema_migrations追加1件。新規Color fixture1件|
+|37|New package/model|0|
+|38|Existing Feature regression|新規15件＋既存Python110件成功。Node9件＋legacy Character script成功。UI衣装導線/矩形/Recipeも確認|
+|39|Known Issues|ICC変換なしsRGB仮定、背景は候補、衣装Maskなし、色名簡易。実再着色/精密測色/全Palette比較は対象外|
+|40|B-9 readiness|Source/ROI/Recipe境界は利用可能。Mask backend選定等はB-9の別作業。今回は未着手|
+|41|Backup / rollback|phase-b-8-20260926-093554、基点2aeca4a。追加schema保持のコードrevertを推奨。詳細は専用説明書|
+
+検証A〜S対応: A/B/C/D=Upload/Alpha/背景/色空間、E/F=白→navyと決定論的色差、G/H/I=手動/Crop/衣装、J/K/L=Clothing LOCK/VARIABLE/Hair LOCK、M=gold保持、N/O=全dialect、P/Q=保存/STALE、R=実画面Bonsai OFF、S=既存回帰。全て一時テストまたは既存の合成QA画像だけで確認。原画像・Character・State・Prompt・Workflow・Modelの上書きなし。

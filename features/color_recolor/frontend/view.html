@@ -1,0 +1,31 @@
+<section data-feature="color_recolor">
+ <h2>Color Palette / Recolor <small>CPU · Bonsai OFF対応</small></h2>
+ <p>選択画像の色測定と再着色の指示を保存します。画像の着色・Mask作成は行いません。</p><p id="cr-notice" role="status"></p>
+ <section id="cr-source-form"><h3>1. 画像と保存済み情報</h3>
+  <label>Upload PNG / JPG / WebP <input id="cr-upload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+  <label>Asset <select id="cr-assets"></select></label><button id="cr-aprev">Previous assets</button><button id="cr-anext">Next assets</button>
+  <label>Source type <select id="cr-kind"><option value="asset">Asset</option><option value="reference">Character Reference</option><option value="clothing">Clothing Analyzer</option><option value="crop">Composition / Crop</option><option value="qa">Generation QA</option></select></label><label>Source record ID <input id="cr-source-id"></label>
+  <label>Character search <input id="cr-character-query"></label><button id="cr-find-character">Find Character</button><button id="cr-cprev">Previous Characters</button><button id="cr-cnext">Next Characters</button>
+  <label>Character <select id="cr-character"></select></label><label>Reference <select id="cr-reference"></select></label><button id="cr-use-reference">Use Reference</button>
+  <label>Clothing State <select id="cr-state"></select></label><button id="cr-sprev">Previous States</button><button id="cr-snext">Next States</button>
+  <label>Clothing Analysis ID <input id="cr-clothing-id"></label><label>Crop Plan run ID <input id="cr-crop-id"></label><label>QA ID <input id="cr-qa-id"></label><label>Quality Gate ID <input id="cr-gate-id"></label>
+ </section>
+ <section><h3>2. 解析範囲</h3><button id="cr-prepare">Load source / context</button>
+  <label>Scope <select id="cr-scope"></select></label><label>Target Clothing item <select id="cr-item"></select></label><label><input id="cr-use-manual" type="checkbox">Clothing itemに手動矩形を使用</label>
+  <p>矩形の内側をドラッグして移動、右下をドラッグしてサイズ変更できます。衣装Maskではありません。範囲変更後の解析は新しい記録になります。</p>
+  <div class="cr-previews"><canvas id="cr-before" aria-label="Region selection"></canvas><canvas id="cr-after" aria-label="Selected region original colors"></canvas></div>
+  <label>X (0–1) <input id="cr-x" type="number" min="0" max="1" step="0.01" value="0"></label><label>Y (0–1) <input id="cr-y" type="number" min="0" max="1" step="0.01" value="0"></label><label>Width (0–1) <input id="cr-w" type="number" min="0" max="1" step="0.01" value="1"></label><label>Height (0–1) <input id="cr-h" type="number" min="0" max="1" step="0.01" value="1"></label><button id="cr-rect">Apply rectangle</button>
+  <label>Alpha threshold (1–255) <input id="cr-alpha" type="number" min="1" max="255" value="128"></label><button id="cr-analyze">Analyze selected region [CPU]</button><pre id="cr-region"></pre>
+  <details><summary>Character / Clothing / QA / Gate — 保存済み情報</summary><pre id="cr-context"></pre></details>
+ </section>
+ <section><h3>3. 測定パレット → Target</h3><p>数値はsRGBとして測定。色名は簡易候補です。編集できるのは役割・表示名・注記・Targetです。AI衣装色と測定色は別情報として保持します。</p><div id="cr-palette"></div><label>Analysis notes <textarea id="cr-notes"></textarea></label><button id="cr-save" disabled>Save palette labels / notes</button></section>
+ <section><h3>4. Recolor Recipe</h3>
+  <label>Target domain <select id="cr-domain"><option value="clothing">Clothing</option><option value="hair">Hair</option><option value="background">Background</option><option value="accessories">Accessories</option><option value="whole">Whole image</option><option value="other">Other / unknown</option></select></label>
+  <label>Prompt dialect <select id="cr-model"></select></label><div id="cr-flags"></div><fieldset id="cr-preserve"><legend>Preserve regions（指示のみ・Maskなし）</legend></fieldset>
+  <label><input id="cr-override" type="checkbox">今回のRecipeでCharacter LOCK変更を明示的に許可する（Profileは変更しません）</label>
+  <label>Recipe notes <textarea id="cr-recipe-notes"></textarea></label><button id="cr-build" disabled>Generate / save Recipe</button><button id="cr-copy" disabled>Copy instruction</button><button id="cr-save-prompt" disabled>Save new Prompt Library record</button>
+  <p id="cr-lock"></p><pre id="cr-prompt"></pre><details><summary>Recipe / 色差 / Preserve / QA・Gate</summary><pre id="cr-recipe"></pre></details>
+ </section>
+ <section><h3>5. 2色比較</h3><label>Comparison source HEX <input id="cr-compare-source" value="#FFFFFF"></label><label>Comparison target HEX <input id="cr-compare-target" value="#000080"></label><button id="cr-compare">Compare colors</button><pre id="cr-comparison"></pre></section>
+ <section><h3>6. History / Search</h3><label>Character / State / HEX / 色名 / 素材 / notes <input id="cr-query"></label><button id="cr-search">Search</button><button id="cr-prev">Previous</button><button id="cr-next">Next</button><div id="cr-history"></div></section>
+</section>

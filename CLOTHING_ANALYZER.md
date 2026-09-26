@@ -94,3 +94,9 @@ UIのLayer relationsはJSON、QA/GateはID指定。自動領域対応・自動St
 - 完全DB復元が必要な場合は、以後のユーザー追加データを別途保全し、Workbench停止中にバックアップDBを復元する。B-6の新規Analysis/State/Promptを失う可能性があるため、稼働中や無確認では実施しない。
 
 B-7向けitem/region/coverage/relation境界は用意済み。B-7実装・画像処理は開始しない。
+
+## Phase B-8 Color / Recolor連携
+
+保存済みAnalysisを開き、**Open in Color / Recolor** でSourceと保存済み衣装metadataを新Featureへ渡せます。移動だけでは解析しません。Load済みのTarget Clothing itemを選択して解析します。
+
+Segmentationがないため、CLOTHING_ITEMの既定は画像全体の補助Paletteです。衣装のみの測定とは見なしません。必要に応じ手動矩形を指定できます。AI自然言語のcolor/materialと測定RGB/HEXは別情報です。Clothing Analysis/Stateへの上書きは行いません。Hair/Clothing LOCKはRecipe側で確認します。操作は[COLOR_RECOLOR.md](COLOR_RECOLOR.md)。

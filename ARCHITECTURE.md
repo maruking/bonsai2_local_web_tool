@@ -199,3 +199,11 @@ Analysisはclothing_analyses、Character-owned outfit snapshotはcharacter_cloth
 座標はEXIF適用済みPixelをCPUが決定。Generation QA公開composition_publicから既存metrics/顔worker、Clothing Analyzer公開snapshot、Character公開context、Prompt公開APIを再利用。composition_runsに候補と保存Planを保持する。Vision Reviewは既存GPU Job/Runtime Leaseで説明だけを補助する。
 
 Image Toolsは公開crop_publicから保存Planを読み、Source AssetとCrop座標を確認画面へ渡す。明示実行時のみImage Tools所有apply_crop_plan CPU Jobが既存CPU Crop処理を再利用して派生Assetへ保存する。引き渡し時の画像複製・一括走査・自動Cropなし。詳細は[COMPOSITION_CROP.md](COMPOSITION_CROP.md)。
+
+# Phase B-8 — Color Palette / Recolor (2026-09-26)
+
+20番目のFeature `features/color_recolor`を02 IMAGE / VIDEOへ追加。CPU同期・Bonsai OFF対応。colors / extraction / recipes / relations / repository / service / frontendへ分離する。中央Shell/router/navigation/searchのFeature分岐追加なし。
+
+Assetの選択画像だけをPillow/NumPyで縮小・Alpha除外・量子化し、RGB/HSV/Lab・CIE76差分を保存する。Clothing/Crop ownerのread-only color_public、Cropの公開preview、Character/QA/Gate/Multi Caption/Promptの既存公開Serviceを利用。保存済みcontextと測定値、ユーザーのTarget/Preserve指定を分離する。
+
+追加schemaはcolor_analyses。Palette/Recipe/Region/relationsをJSONと楽観versionで管理し、Search Provider登録。既知SHAとsnapshot差分でSTALE判定し再hashなし。LOCKはserverで指示生成を抑止し、明示overrideのみ許容。画像変更・Mask生成・Job投入・Runtime Lease取得・ComfyUI実行なし。詳細は[COLOR_RECOLOR.md](COLOR_RECOLOR.md)。
