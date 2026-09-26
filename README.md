@@ -24,6 +24,8 @@ U2Netp背景削除、20枚Batch・ZIP、公開Instagram用Media Downloader。
 非AI UtilityはBonsai OFFでも動作します。[利用方法とモデル詳細](UTILITY_GUIDE.md)を参照してください。
 BiRefNetは任意モデルとして未配置。Instagramの実投稿取得成功は未検証です。
 
+**Advanced Background Remove (Phase B-9)**: 02 IMAGE / VIDEOから、選択画像の特性と利用可能なbackendを確認し、既存U2Netp CPU workerで透過PNGを新規Assetに保存できます。結果のalpha/edge比較、review、Character関連、履歴検索に対応。現在は実行可能engineが1つのため複数backend比較は無効です。[操作・制約](ADVANCED_BACKGROUND_REMOVE.md)、[B-9報告](PHASE_B_REPORT.md)を参照してください。
+
 ## Local Web UI とGPU共有
 
 `start_bonsai2_webui.bat` をダブルクリックすると、UIを `http://127.0.0.1:8765/` で起動しブラウザを開きます。

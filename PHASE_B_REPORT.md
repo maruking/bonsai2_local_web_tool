@@ -293,3 +293,39 @@ Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引�
 |41|Backup / rollback|phase-b-8-20260926-093554、基点2aeca4a。追加schema保持のコードrevertを推奨。詳細は専用説明書|
 
 検証A〜S対応: A/B/C/D=Upload/Alpha/背景/色空間、E/F=白→navyと決定論的色差、G/H/I=手動/Crop/衣装、J/K/L=Clothing LOCK/VARIABLE/Hair LOCK、M=gold保持、N/O=全dialect、P/Q=保存/STALE、R=実画面Bonsai OFF、S=既存回帰。全て一時テストまたは既存の合成QA画像だけで確認。原画像・Character・State・Prompt・Workflow・Modelの上書きなし。
+
+# Phase B-9 — Advanced Background Remove (2026-09-26)
+
+判定は**部分成功**。U2Netpによる実画像1枚の透過PNG生成・保存・review・Character関連をBonsai OFFの実画面で確認した。複数backendのCompare処理は一時fixtureで確認したが、実環境は実行可能engineが1つのため実モデル間比較は未検証。詳細は[ADVANCED_BACKGROUND_REMOVE.md](ADVANCED_BACKGROUND_REMOVE.md)。
+
+|#|報告項目|結果|
+|---|---|---|
+|1|B-9成功 / 部分成功 / 失敗|部分成功。単一backend実行は成功、実backend間Compareは環境不足|
+|2|Backend discovery|Image Tools所有registry・runtimeを読取り、AVAILABLE/NOT_CONFIGURED/UNAVAILABLEを表示。実行直前にも照合|
+|3|Available backends|EXISTING_BG_REMOVE=U2Netp ONNX CPU AVAILABLE、MANUAL_ONLY AVAILABLE（除去実行なし）。BiRefNet NOT_CONFIGURED、rembg/SAM UNAVAILABLE|
+|4|Image characteristic analysis|既存alpha、境界色・複雑さ、細いedge、半透明、複数主体、端接触、低contrast、小さい占有率を選択画像の縮小画素からproxy算出|
+|5|Recommendation engine|既存透過ならINSPECT_ONLY、利用可能BiRefNetは細いedge/複雑背景で優先、通常はU2Netp。fallback/manual review理由を保存|
+|6|Execution flow|Run Recommended/Selected/Compare。共通CPU Job→既存worker→新規派生Asset。Run Selectedは実画像で完走|
+|7|Compare results|2〜3個の異なるAVAILABLE engineのみ受付。2 backend一時fixtureで2結果・Preferred保存を確認。実環境のCompareは無効|
+|8|Alpha / preview|Original、checkerboard、透過PNG、alpha、edge zoom。透明率80.2%、matte19.2%の実結果を画面確認|
+|9|Quality review|UNREVIEWED/PASS/REVIEW/REJECTとnotes/Preferredを楽観version保存。実画面でREVIEWとPreferred保存|
+|10|Character relation|実結果をPrincessへclean reference用途で明示関連。既存Referenceの自動置換0|
+|11|Clothing relation|保存済み衣装snapshotと長い裾/cape/小物/lace・半透明の注意を読取り表示。衣装レコード変更0|
+|12|Crop relation|保存済みCrop PlanのROI選択に対応。全体画像を初期値とし、STALE Planは拒否|
+|13|Generation QA relation|保存済みQA Source/Issueを関連付け、BACKGROUND/ALPHA等の注意を表示。QA再実行0|
+|14|Quality Gate relation|保存済みDecision/package注意を関連表示。Gate再生成0|
+|15|Search / History|Feature内とGlobal Search Provider。thumbnail/date/backend/status/Character/source、filename/notes等で検索|
+|16|Persistence|`background_remove_runs`追加。source/既知SHA/context/特性/推奨/backend snapshot/結果Asset・SHA/metrics/review/versionを保存|
+|17|STALE|既知source SHA、関連snapshot、backend定義・状態、Feature versionの変化を検出。再hashなし|
+|18|Bonsai OFF|discovery/解析/推奨/実行/保存/review/searchを実画面確認。Bonsai起動なし|
+|19|Runtime / VRAM|既存Job Service CPU lane、GPU Lease 0。U2Netp worker終了確認。外部GPU使用約1.7〜2.2GBは本Featureの使用量ではない|
+|20|元画像変更|0。実元Assetを上書きせず、一時テストは元bytes一致。backup比で既存DB全行保持|
+|21|batch処理|0。Jobは選択画像1枚のみ|
+|22|大量hash / scan|0。既知SHAを参照し、モデルファイル再hashや大量scanなし|
+|23|新package / 新model|0。BiRefNet/rembg/SAMを導入しない|
+|24|既存Feature回帰|最終変更後の関連Python111件成功。先行検証でPython121件、Node9件、legacy Character script成功|
+|25|Known Issues|実backend間Compare未検証。画素proxyは髪・小物・mask品質の保証なし。MANUAL_ONLYは目視用でmask editorなし。ROI出力は範囲サイズ|
+|26|B-10 Batch Metadata Export開始可能か|構成上は可能。B-9の実Compare未検証は記録し、B-10へは今回着手しない|
+|27|Backup / rollback|`C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-9-20260926-220447`。Workbench停止後、コードrevert＋再起動。追加table/Assetは履歴保全し通常DB復元不要|
+
+テストA〜L: AはPNG/JPEG/WEBP upload・Bはbackend状態・C/Dは単純背景/細edge推奨・Eは実U2Netp透過出力・Fは2 backend一時fixture・G/Hはreview/Character非破壊・IはBonsai OFF実画面・Jは元bytes保持・KはHistory/Search再表示・Lは関連回帰で確認。実画面fixtureは既存B-3合成QA画像を使い、追加したのはB-9 run 1件、派生Asset 3件、CPU Job 1件。backupの共有SQLite 51既存tableを全行比較し、既存行の欠落/変更0。追加行はschema_migrations 1、assets 3、asset_relations 3、jobs 1、job_events 9、job_outputs 3、および新table `background_remove_runs` のみ。

@@ -207,3 +207,11 @@ Image Toolsは公開crop_publicから保存Planを読み、Source AssetとCrop�
 Assetの選択画像だけをPillow/NumPyで縮小・Alpha除外・量子化し、RGB/HSV/Lab・CIE76差分を保存する。Clothing/Crop ownerのread-only color_public、Cropの公開preview、Character/QA/Gate/Multi Caption/Promptの既存公開Serviceを利用。保存済みcontextと測定値、ユーザーのTarget/Preserve指定を分離する。
 
 追加schemaはcolor_analyses。Palette/Recipe/Region/relationsをJSONと楽観versionで管理し、Search Provider登録。既知SHAとsnapshot差分でSTALE判定し再hashなし。LOCKはserverで指示生成を抑止し、明示overrideのみ許容。画像変更・Mask生成・Job投入・Runtime Lease取得・ComfyUI実行なし。詳細は[COLOR_RECOLOR.md](COLOR_RECOLOR.md)。
+
+# Phase B-9 — Advanced Background Remove (2026-09-26)
+
+21番目のFeature `features/advanced_background_remove` を02 IMAGE / VIDEOへ追加。manifest登録、backend/service/repository、discovery、画素characteristics、recommendation、quality、relations、ES Module UIを分離。中央Shell/router/navigationへFeature固有分岐は追加しない。
+
+Image Tools ownerの公開 `background_public` を通じて既存モデルregistryと `webui/background_worker.py` を再利用する。実行は共通Job ServiceのCPU lane。Asset Serviceにより透過PNG・alpha・edge zoomを親Source付きの新規派生Assetへ保存する。Character/Clothing/Crop/Color/QA/Gate/Promptは公開読取契約から保存済み情報を参照し、元レコードを更新しない。Image Toolsの既存導線からB-9へ遷移可能。
+
+追加schemaは `background_remove_runs`。解析、backend状態、推奨、context、ROI、複数出力、reviewをJSONと楽観versionで保持し、Search Provider登録。既知SHA・関連snapshot・backend定義・Feature versionでSTALEを判定。新package/model、GPU Lease、Bonsai依存、一括batch、モデル再hashはない。詳細は[ADVANCED_BACKGROUND_REMOVE.md](ADVANCED_BACKGROUND_REMOVE.md)。

@@ -1,0 +1,20 @@
+<section data-feature="advanced_background_remove">
+ <h2>Advanced Background Remove <small>CPU · Bonsai OFF対応</small></h2>
+ <p>選択画像の特性を確認し、利用可能な背景除去方法で実行・比較します。出力は新しい透過PNG Assetです。</p><p id="br-notice" role="status"></p>
+ <section><h3>1. SOURCE</h3><label id="br-drop">PNG/JPG/WebP Upload / Drop <input id="br-upload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+ <label>Asset <select id="br-assets"></select></label><button id="br-aprev">Previous assets</button><button id="br-anext">Next assets</button>
+ <label>Source type <select id="br-kind"><option value="asset">Asset</option><option value="reference">Character Reference / Generated Result</option><option value="qa">Generation QA Source</option><option value="clothing">Clothing Analyzer Source</option><option value="crop">Composition Crop Source</option><option value="color">Color Analysis Source</option></select></label><label>Source ID <input id="br-source-id"></label>
+ <label>Character search <input id="br-character-query"></label><button id="br-find-character">Find Character</button><button id="br-cprev">Previous Characters</button><button id="br-cnext">Next Characters</button>
+ <label>Character <select id="br-character"></select></label><label>Reference / Generated Result <select id="br-reference"></select></label><button id="br-use-reference">Use Reference</button>
+ <label>Clothing Analysis ID <input id="br-clothing-id"></label><label>Crop Plan ID <input id="br-crop-id"></label><label>Color Analysis ID <input id="br-color-id"></label><label>QA ID <input id="br-qa-id"></label><label>Gate ID <input id="br-gate-id"></label><label>Prompt ID <input id="br-prompt-id"></label>
+ <label>Analysis region <select id="br-region-mode"><option value="WHOLE_IMAGE">Whole image</option><option value="CROP_PLAN">Saved Crop Plan ROI</option><option value="COLOR_REGION">Saved Color Analysis ROI</option></select></label>
+ <button id="br-prepare">Inspect source [CPU]</button><button id="br-analyze">Save analysis / recommendation</button><img id="br-source-preview" alt="Original image" hidden><p id="br-source-summary"></p>
+ </section>
+ <section><h3>2. IMAGE ANALYSIS</h3><p>髪・複数主体などは画素に基づくproxyです。目視確認が必要です。</p><div id="br-characteristics"></div><h4>Saved relation cautions</h4><div id="br-cautions"></div><details><summary>Saved Character / Clothing / Crop / Color / QA / Gate / Prompt</summary><pre id="br-context"></pre></details></section>
+ <section><h3>3. BACKENDS</h3><div id="br-backends"></div></section>
+ <section><h3>4. RECOMMENDATION</h3><div id="br-recommendation"></div></section>
+ <section><h3>5. EXECUTION</h3><p>選択画像1枚のみ。結果は実行ごとに新規Assetへ保存。Compareは異なる実行engineが2つ以上AVAILABLEの場合のみ使えます。</p>
+ <label>Selected backend <select id="br-selected"></select></label><button id="br-run-recommended" disabled>Run Recommended</button><button id="br-run-selected" disabled>Run Selected Backend</button><button id="br-compare" disabled>Compare Selected (2–3)</button><label>Compare backends <select id="br-compare-select" multiple size="3"></select></label><p id="br-compare-note"></p></section>
+ <section><h3>6. RESULTS / REVIEW</h3><p>Original / transparent checkerboard / alpha / edge zoom。PASS等はUser reviewで決定します。</p><div id="br-results"></div></section>
+ <section><h3>7. HISTORY / SEARCH</h3><label>Character / backend / status / filename / notes <input id="br-query"></label><button id="br-search">Search</button><button id="br-prev">Previous</button><button id="br-next">Next</button><div id="br-history"></div></section>
+</section>
