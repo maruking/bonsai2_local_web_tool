@@ -1,0 +1,51 @@
+definition:
+  step:
+    id: C-1-2
+    project_id: maru-local-ai-workbench
+    title: Project Bootstrap / Common Agent Rules / Git Remote
+    status: DOING
+  objective: Add safe project initialization with a versioned common AGENTS template,
+    project-specific context, and optional local Git remote configuration.
+  actors:
+    owner:
+    - MARU
+    planner:
+    - CHAPPY_LOCAL
+    implementer:
+    - CODEX
+  inputs:
+  - Phase C-1-2 request
+  - Existing C-1 Step Tracker Core
+  outputs:
+  - Versioned common AGENTS template
+  - Project root AGENTS.md and PROJECT_CONTEXT.md bootstrap
+  - Project Registry and YAML template metadata
+  - Preview and approved template update
+  - Optional Git remote metadata and local configuration
+  - Combined C-1 and C-1-2 report
+  completion_criteria:
+  - Place AGENTS.md only at the project root as a real file
+  - Keep project-specific content in PROJECT_CONTEXT.md
+  - Never auto-overwrite existing AGENTS.md on template updates
+  - Preserve C-1 behavior and source data
+  - Finish C-1-2 at VERIFY with an actual local result commit
+  git:
+    branch: codex/phase-b-11-prompt-dialects
+    start_commit: 1a5eacc0eb791705318e540e1d513493426871d7
+    result_commit: null
+  result: null
+  knowledge: null
+  next_step: C-2
+runtime:
+  status: VERIFY
+  branch: codex/phase-b-11-prompt-dialects
+  start_commit: 1a5eacc0eb791705318e540e1d513493426871d7
+  result_commit: 99fd5a0529764049024decb1e59ed7098b17d678
+  definition_version: 1
+  result_summary: Root AGENTS and project context, versioned template updates, project
+    bootstrap, and local Git remote preview/apply are implemented.
+  created_at: '2026-09-27T12:00:49.794834+00:00'
+  started_at: '2026-09-27T12:00:49.794834+00:00'
+  verified_at: '2026-09-27T12:16:37.744394+00:00'
+  completed_at: null
+  updated_at: '2026-09-27T12:16:37.744394+00:00'
