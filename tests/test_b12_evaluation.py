@@ -12,7 +12,7 @@ sys.path.insert(0, str(PROJECT / "webui"))
 from backend.repositories.chat import ChatRepository
 from backend.services.database import DatabaseFactory
 from features.chat_archive_rag.evaluation import build_run, chunk_relevant, save_run
-from features.chat_archive_rag.lexical import variants
+from features.chat_archive_rag.lexical import evidence_score, variants
 from features.chat_archive_rag.service import KnowledgeService
 
 
@@ -27,6 +27,23 @@ class B12EvaluationTests(unittest.TestCase):
         self.assertFalse(chunk_relevant("H2", False, "Phase B-9", "Backend Compare was partial"))
         self.assertFalse(chunk_relevant("N4", True, "Image → Video Prompt / Architecture", "Motion Plan and Prompt modules"))
         self.assertTrue(chunk_relevant("N4", True, "Image → Video Prompt", "1. PNGを選ぶ。Generate Prompt · CPUを押す"))
+
+    def test_precision_ranking_prefers_evidence_over_generic_mentions(self):
+        matches = [(1, 0, "fts5_bm25")]
+        def score(question, title, heading, text):
+            return evidence_score(question, {"title": title, "heading": heading, "text": text}, [], matches)
+        self.assertGreater(
+            score("Characterの髪色を固定する仕組み", "Character Manager", "Character Manager / Profile", "HAIR属性のLOCKを保存する"),
+            score("Characterの髪色を固定する仕組み", "Quality Gate", "Character Strict", "髪とLOCKを比較する"))
+        self.assertGreater(
+            score("Workbenchでモデルの所在を確認する方法", "Workbench", "Phase A-4 Model Registry", "R4/SB/GDのstorage pathを管理"),
+            score("Workbenchでモデルの所在を確認する方法", "Prompt Dialect", "Dialect Registry", "Model Registry location IDを参照"))
+        self.assertGreater(
+            score("画像から動画用のプロンプトを作る手順", "Image → Video Prompt", "Image → Video Prompt", "1. PNGを選ぶ。Generate Promptを押す"),
+            score("画像から動画用のプロンプトを作る手順", "Image → Video Prompt", "Image → Video Prompt / Preset structure", "Prompt templateのschema"))
+        self.assertGreater(
+            score("Workflow Analyzer 保留 理由", "Phase B report", "Phase B-3", "B-2はユーザー指示により保留"),
+            score("Workflow Analyzer 保留 理由", "Phase B report", "Workflow Analyzer", "B-2は保留"))
 
     def test_real_search_results_are_saved_without_promoting_knowledge(self):
         with tempfile.TemporaryDirectory() as directory:

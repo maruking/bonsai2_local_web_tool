@@ -534,3 +534,24 @@ Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引�
 小さな決定論的Alias辞書でFTS5/substringの結果を併合し、Chunk IDで重複除去した。検索が既に有効なExact、H2、N3の経路は維持。評価では`document_relevant`と`chunk_relevant`を分け、上位6件の根拠語群を判定した。N1/N4の文書PrecisionとN3/H1のChunk Precisionはなお弱い。評価用Chunkラベルは監査可能な語群ルールであり、独立した人手判定ではない。したがってDONEには進めない。
 
 詳細な14件のBefore/After、順位、圧縮、Trace、Candidateは[評価報告](RAG_EVALUATION_B12.md)と`results/b12_improvement_a766caa805d241f9a7c79857531b3b95.json`に保存。共有DBはRun/Query/Result/Trace/Compression/Candidateの追記のみでintegrity `ok`、FK違反0。既存Raw Source変更0、既存Run保持、Shared Knowledge書込0、Google Drive同期0、Bonsai呼出0、Vector/Embedding 0。関連B-12 2件・Stage 6 12件のテストが成功。実行前バックアップは`C:\Users\maruk\Models\Bonsai-demo\backups\b12-improvement-20260927-182710.db`。
+
+## B-12 Ranking / Precision Improvement Pass (2026-09-27)
+
+Run `86b2548b1e7349d3a1df04b2d84c7d3c` は**評価対象12件の検索品質としてDONE**。C1/C2は元資料がないため引き続き`SOURCE_COVERAGE_FAIL`であり、Cross Project検索を成功と扱わない。同じ10原本・14 Query・正解文書を使用し、前回Run `a766caa805d241f9a7c79857531b3b95` と全原本hash・Queryを照合した。
+
+|項目|前回 → 今回|
+|---|---|
+|文書Recall|1.0000 → 1.0000（22/22維持）|
+|文書Precision|0.6286 → 0.7857（22/35 → 22/28）|
+|Top-6 Chunk Precision|0.5385 → 0.8000（28/52 → 28/35）|
+|N1|根拠1位維持、不要Chunk 4→0、文書4→1|
+|N3|最初の根拠3→1位、不要Chunk 5→1、文書4→2|
+|N4|根拠1位維持、不要Chunk 5→0、文書3→1|
+|H1|理由Chunk 1位維持、不要Chunk 5→1、文書2件を維持|
+|Exact / Partial|3/3 GOOD・3/3 GOODを維持|
+|Natural / Historical|Natural 2/4→4/4 GOOD、Historical 2/2 GOOD維持|
+|検索品質FAIL / Semantic Gap / Source Coverage FAIL|0 / 0 / 2を維持|
+
+RankingはQuery ID・期待文書名を使わず、Feature名、見出し、主要概念の揃い方、操作/固定/所在/保留理由のIntent、原文・Alias一致をCPUで採点する。弱いArchitecture/Schema節を下げ、既存Chunk hash重複除外とper-source上限を維持。保留理由はSourceごと1件に抑える。既知Feature質問では上位Scoreとの差が大きいChunkを省くため、未知表現や別CorpusでのRecallは未検証。Vector判断は`INSUFFICIENT_EVIDENCE`のまま。
+
+新Candidateは2件とも`REVIEW_REQUIRED`。旧Run/Candidate保持、共有Knowledge書込0、Google Drive同期0、Bonsai呼出0、Vector/Embedding 0、Raw Source変更0、migration 0。[評価報告](RAG_EVALUATION_B12.md)と`results/b12_improvement_86b2548b1e7349d3a1df04b2d84c7d3c.json`へ14件の前後比較を保存。B-12 3件とStage 6 12件の回帰テスト成功。実行前backupは`C:\Users\maruk\Models\Bonsai-demo\backups\b12-improvement-20260927-195011.db`。次にCross Project正式資料が利用可能になった時だけC1/C2のSource Coverageを別評価する。

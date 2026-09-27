@@ -26,7 +26,7 @@ def source_fingerprints(root):
 
 
 def main():
-    baseline_run_id = "2a3657ac1dd74e2497ea19bb7c9dea65"
+    baseline_run_id = "a766caa805d241f9a7c79857531b3b95"
     config_path = PROJECT / "config/features/chat_archive_rag.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     root = Path(r"C:\Users\maruk\Documents\ai_doc").resolve()

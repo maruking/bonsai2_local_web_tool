@@ -86,17 +86,22 @@ def evaluate(service, dataset_root: Path, specifications: list[dict]):
         if expected - available:
             raise ValueError("Expected document missing from dataset: " + ", ".join(sorted(expected - available)))
         filters = {"collection": "Default", "source_type": "chatgpt_markdown"}
+        expanded_used = False
         if spec["type"] == "NATURAL_LANGUAGE":
+            expanded_used = len(variants(spec["query"])) > 2
             citations = service.retrieve(SimpleNamespace(check=lambda: None), {"query": spec["query"], "filters": filters})["sources"]
             raw_hits = [dict(rank=rank, source_id=c["source_id"], chunk_id=c["chunk_id"],
                              filename=c["filename"], heading=c["heading"], excerpt=c["text"][:600],
                              method="ask_retrieval_" + c["method"])
                         for rank, c in enumerate(citations, 1)]
         else:
-            if spec["id"] in {"H1", "P2"}:
+            base_items = service.repository.search(Query(spec["query"], filters, 50, 0))["items"]
+            expanded_used = len(variants(spec["query"])) > 2 and (
+                spec["type"] == "PARTIAL" or (spec["type"] == "HISTORICAL" and not base_items))
+            if expanded_used:
                 items = expanded_search(service.repository, spec["query"], filters)[:TOP_K]
             else:
-                items = service.repository.search(Query(spec["query"], filters, 50, 0))["items"]
+                items = base_items
             raw_hits = [dict(rank=rank, source_id=item["metadata"]["source_id"], chunk_id=item["record_id"],
                              filename=item["metadata"]["filename"], heading=item["metadata"]["heading"],
                              excerpt=item["snippet"], method=item["score_type"])
@@ -145,7 +150,7 @@ def evaluate(service, dataset_root: Path, specifications: list[dict]):
                             hits=hits, metrics=metrics, result_status=result_status,
                             failure_type=failure, failure_category=category,
                             chunk_quality="WEAK" if expected and metrics["top_k_chunk_precision"] < 0.5 else "GOOD" if expected else "NOT_SCORED",
-                            normalization=variants(spec["query"]) if spec["type"] == "NATURAL_LANGUAGE" or spec["id"] in {"H1", "P2"} else [spec["query"]],
+                            normalization=variants(spec["query"]) if expanded_used or spec["type"] == "NATURAL_LANGUAGE" else [spec["query"]],
                             notes=spec.get("notes", "")))
     return outcome
 
@@ -182,7 +187,9 @@ def vector_decision(queries):
         return "VECTOR_RECOMMENDED_LATER"
     if not natural:
         return "INSUFFICIENT_EVIDENCE"
-    return "VECTOR_NOT_NEEDED" if all(q["result_status"] == "GOOD" for q in natural) else "INSUFFICIENT_EVIDENCE"
+    # Four natural questions in one ten-file corpus cannot establish that a
+    # vector index is generally unnecessary, even when lexical ranking passes.
+    return "INSUFFICIENT_EVIDENCE"
 
 
 def compress(queries, metrics, decision):
@@ -247,7 +254,17 @@ def build_run(service, dataset_root, specifications, index_summary):
                    trace(run_id, "compression", outputs={"failed_cases": compression["failed_cases"]}),
                    trace(run_id, "candidate_creation", outputs={"count": len(knowledge), "status": "REVIEW_REQUIRED"}),
                    trace(run_id, "report_generation", actor="CODEX", outputs={"format": "Markdown"})])
-    status = "VERIFY" if any(q["result_status"] == "FAIL" for q in queries) else "DONE"
+    scored = [q for q in queries if q["expected_documents"]]
+    status = "DONE" if (
+        metrics["retrieval_fail_count"] == 0
+        and metrics["recall_estimate"] == 1.0
+        and metrics["precision_estimate"] > 0.65
+        and metrics["top_k_chunk_precision"] > 0.60
+        and all(q["result_status"] == "GOOD" and q["chunk_quality"] == "GOOD" for q in scored)
+        and all(q["metrics"]["first_relevant_rank"] is not None
+                and q["metrics"]["first_relevant_rank"] <= 2
+                for q in scored if q["query_type"] in {"NATURAL_LANGUAGE", "HISTORICAL"})
+    ) else "VERIFY"
     dataset_root = Path(dataset_root).resolve()
     source_hashes = {str(p.relative_to(dataset_root)): hashlib.sha256(p.read_bytes()).hexdigest()
                      for p in dataset_root.rglob("*.md") if p.is_file()}
@@ -264,7 +281,7 @@ def build_run(service, dataset_root, specifications, index_summary):
                        knowledge_candidates=[c["candidate_id"] for c in knowledge],
                        outputs={"database_tables": ["rag_evaluation_runs", "rag_evaluation_queries", "rag_evaluation_results", "rag_execution_traces", "rag_result_compressions", "rag_knowledge_candidates"],
                                 "report": "RAG_EVALUATION_B12.md"},
-                       next_step="Review failed queries and knowledge candidates; expand sources only with an approved curation step")
+                       next_step="Review C1/C2 source coverage when curated Cross Project documents become available; keep candidates REVIEW_REQUIRED")
     return dict(run_id=run_id, created_at=created, completed_at=now(), status=status, step_result=step_result,
                 queries=queries, traces=traces, metrics=metrics, vector_decision=decision,
                 compression=compression, candidates=knowledge, index_summary=index_summary,
@@ -355,8 +372,7 @@ def compare_run(database, repository, old_run_id, new_run):
                          new_first_relevant_rank=new_metrics["first_relevant_rank"],
                          old_documents=list(dict.fromkeys(h["filename"] for h in hits)),
                          new_documents=new["retrieved_documents"],
-                         change_reason="existing retrieval preserved; chunk labels measured" if query_id in {"N3", "H2"}
-                         else "alias expansion and evidence ranking" if len(new["normalization"]) > 1
+                         change_reason="alias expansion and evidence ranking" if len(new["normalization"]) > 1
                          else "unchanged search path; chunk labels re-evaluated"))
     old_metrics = json.loads(baseline["metrics_json"])
     old_metrics.update(top_k_chunk_precision=round(old_relevant / (old_relevant + old_irrelevant), 4)
@@ -395,6 +411,7 @@ def markdown_report(run):
              f"Top-{TOP_K} chunk precision: **{m['top_k_chunk_precision']}** ({m['relevant_chunk_count']}/{m['relevant_chunk_count'] + m['irrelevant_chunk_count']}).",
              f"Retrieval failures: **{m['retrieval_fail_count']}**; source coverage failures: **{m['source_coverage_fail_count']}**.",
              f"Vector decision: **{run['vector_decision']}**. No vector or embedding was installed.", "",
+             "Step status judges the 12 queries with available ground truth. C1/C2 remain SOURCE_COVERAGE_FAIL and are not claimed as retrieval successes.", "",
              "FTS5 + substring with bounded deterministic alias expansion is evaluated here. Read the query outcomes before deciding whether a separate vector experiment is justified.", "",
              "Cross-project queries have no available source in the initial dataset and are excluded from recall/precision denominators.",
              "Document relevance and chunk relevance are separate. Chunk labels use explicit per-query evidence concepts and are deterministic proxies, not independent human judgments. Top-k is the first six returned chunks or fewer when fewer exist.", "",
