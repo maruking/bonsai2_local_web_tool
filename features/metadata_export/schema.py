@@ -1,0 +1,12 @@
+SCHEMA='maru.metadata'
+VERSION='1.0'
+FORMATS=('JSON','JSONL','TXT','CSV')
+FIELDS=('prompt','tags','character','clothing','workflow','model','caption','qa','quality_gate','composition','color','background_remove')
+PRESETS={
+ 'GENERAL_ARCHIVE':FIELDS,
+ 'TRAINING_DATASET':('tags','character','caption'),
+ 'PROMPT_DATASET':('prompt','tags','character','workflow','model','caption'),
+ 'QA_AUDIT':('character','workflow','model','qa','quality_gate'),
+}
+TXT_MODES=('TAGS','CAPTION','PROMPT','PROMPT_NEGATIVE')
+MAX_ASSETS=100

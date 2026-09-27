@@ -1,0 +1,7 @@
+[data-feature="metadata_export"] section{padding:14px;margin:12px 0;border:1px solid var(--border,#465166);border-radius:10px}
+[data-feature="metadata_export"] label{display:inline-flex;align-items:center;gap:6px;margin:7px}
+[data-feature="metadata_export"] button{margin:5px}
+[data-feature="metadata_export"] #me-assets,[data-feature="metadata_export"] #me-history{max-height:340px;overflow:auto}
+[data-feature="metadata_export"] #me-assets label,[data-feature="metadata_export"] #me-history article{display:flex;padding:6px;border-bottom:1px solid var(--border,#465166);overflow-wrap:anywhere}
+[data-feature="metadata_export"] #me-plan,[data-feature="metadata_export"] #me-detail{white-space:pre-wrap;overflow-wrap:anywhere}
+[data-feature="metadata_export"] #me-notice{color:var(--accent,#dcbe79)}

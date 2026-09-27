@@ -19,6 +19,11 @@ class AssetRepository:
     def list(self, limit=100, offset=0, status=None, root_id=None):
         with self.database.connect() as con:
             return [dict(r) for r in con.execute('SELECT * FROM assets WHERE (? IS NULL OR status=?) AND (? IS NULL OR root_id=?) ORDER BY created_at,id LIMIT ? OFFSET ?',(status,status,root_id,root_id,limit,offset))]
+    def search(self,query,limit=25,offset=0):
+        with self.database.connect() as con:
+            return [dict(r) for r in con.execute('''SELECT * FROM assets WHERE status='ready'
+                AND (instr(lower(relative_path),lower(?))>0 OR instr(lower(source),lower(?))>0 OR instr(lower(id),lower(?))>0)
+                ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?''',(query,query,query,limit,offset))]
 
     def classify_legacy(self, ident, role, kind):
         with self.database.transaction() as con:

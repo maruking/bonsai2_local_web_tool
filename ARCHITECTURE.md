@@ -215,3 +215,9 @@ Assetの選択画像だけをPillow/NumPyで縮小・Alpha除外・量子化し�
 Image Tools ownerの公開 `background_public` を通じて既存モデルregistryと `webui/background_worker.py` を再利用する。実行は共通Job ServiceのCPU lane。Asset Serviceにより透過PNG・alpha・edge zoomを親Source付きの新規派生Assetへ保存する。Character/Clothing/Crop/Color/QA/Gate/Promptは公開読取契約から保存済み情報を参照し、元レコードを更新しない。Image Toolsの既存導線からB-9へ遷移可能。
 
 追加schemaは `background_remove_runs`。解析、backend状態、推奨、context、ROI、複数出力、reviewをJSONと楽観versionで保持し、Search Provider登録。既知SHA・関連snapshot・backend定義・Feature versionでSTALEを判定。新package/model、GPU Lease、Bonsai依存、一括batch、モデル再hashはない。詳細は[ADVANCED_BACKGROUND_REMOVE.md](ADVANCED_BACKGROUND_REMOVE.md)。
+
+# Phase B-10 — Batch Metadata Export (2026-09-27)
+
+22番目のFeature `features/metadata_export` を03 LIBRARYへ追加。Selection/PreviewとI/O Jobを分離し、共通Asset Service・各Feature ownerの読取り専用`export_public`契約から保存済みsnapshotだけを集める。Promptは既存公開Serviceを使用。各ownerのRepositoryへB-10から直接SQLしない。検索は共有Asset Serviceのbounded DB queryとFeature Search Providerを利用し、全ディレクトリ走査なし。
+
+`metadata_exports`に選択・option・Job・状態・出力先・件数・警告を保存し、追加revision002で検索文字列を加える。専用`exports/metadata/<日付>-<ID>`だけへ新規ファイルを排他作成し、JSON/JSONL/TXT/CSVと常時snapshot/全体manifestを出す。Preview/Dry Runは読み取りだけ。学習用PresetではCharacter ReferenceのInclude LoRA・Synthetic opt-in・REJECTを公開契約で照合。Bonsai/Vision/GPU Lease、再解析、Model/Workflow scan・hash、原データ更新は0。仕様と復元は[METADATA_EXPORT.md](METADATA_EXPORT.md)。

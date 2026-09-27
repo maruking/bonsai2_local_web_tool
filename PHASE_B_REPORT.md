@@ -329,3 +329,57 @@ Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引�
 |27|Backup / rollback|`C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-9-20260926-220447`。Workbench停止後、コードrevert＋再起動。追加table/Assetは履歴保全し通常DB復元不要|
 
 テストA〜L: AはPNG/JPEG/WEBP upload・Bはbackend状態・C/Dは単純背景/細edge推奨・Eは実U2Netp透過出力・Fは2 backend一時fixture・G/Hはreview/Character非破壊・IはBonsai OFF実画面・Jは元bytes保持・KはHistory/Search再表示・Lは関連回帰で確認。実画面fixtureは既存B-3合成QA画像を使い、追加したのはB-9 run 1件、派生Asset 3件、CPU Job 1件。backupの共有SQLite 51既存tableを全行比較し、既存行の欠落/変更0。追加行はschema_migrations 1、assets 3、asset_relations 3、jobs 1、job_events 9、job_outputs 3、および新table `background_remove_runs` のみ。
+
+# Phase B-10 — Batch Metadata Export (2026-09-27)
+
+判定 **成功**。03 LIBRARYにMetadata Exportを追加し、実Workbenchで1 Asset JSON、明示選択5 AssetのJSON/JSONL/TXT/CSVを保存。学習用Reference2件のDry RunではLoRA include OFFを検出し、実ファイル0。元Asset・Feature recordは読取りのみ。操作・制約は[METADATA_EXPORT.md](METADATA_EXPORT.md)。
+
+|#|報告項目|結果|
+|---|---|---|
+|1|B-10判定|成功。実ファイル・履歴・再表示、Bonsai OFFで確認|
+|2|Asset selection|共有Asset Serviceのbounded DB検索、明示checkbox|
+|3|Batch selection|複数ページをまたぐ選択保持。1〜100件、重複ID拒否。全件自動選択なし|
+|4|General Archive|保存済み全sectionを初期fieldに設定|
+|5|Training Dataset|Tags/Character/Caption。Character ReferenceのLoRA選択と品質を強制|
+|6|Prompt Dataset|Prompt/Tags/Character/Workflow/Model/Caption|
+|7|QA Audit|Character/Workflow/Model/QA/Gate|
+|8|JSON|1 Assetに1 sidecar。実画像1件と5件batch確認|
+|9|JSONL|`manifest.jsonl`、1行/Asset。実5行確認|
+|10|TXT|TAGS/CAPTION/PROMPT/PROMPT_NEGATIVE。実batchでsidecar生成。内容なしは空ファイルを作らず警告|
+|11|CSV|`manifest.csv`、1行/Asset＋header。実5行確認|
+|12|Common metadata schema|`maru.metadata` version `1.0`、共通Source/section envelope。欠落はnull|
+|13|Provenance|source_feature/record_id/version/snapshot_time/stateをsectionごとに保存|
+|14|Asset metadata|ID/name/ext/MIME/size/既知SHA/created/kind/parent/source/root ID/相対path。再hashなし|
+|15|Prompt metadata|明示関係IDの保存済みPrompt/Negative/Tags/Notes等。QA画像の実Exportで確認|
+|16|Character metadata|登録Reference/Profile LOCK・VARIABLE/Advanced metadata、または保存済みcontext snapshot。実Reference2件確認|
+|17|Clothing metadata|保存済みitems/state/layers等。QA画像の実Exportで確認|
+|18|Workflow metadata|明示IDのcached name/SHA/type/category/model references。Owner契約。原Workflow読込なし|
+|19|Model metadata|明示IDのcached logical ID/file/type/family/storage/SHA/size/availability。Owner契約。hashなし|
+|20|Multi Caption metadata|同Asset最新保存Runのengine/raw/normalized/outputs/tags。実Caption SourceをExport|
+|21|Generation QA metadata|保存済みDecision/metrics/issues/override/notes。実QA画像で確認|
+|22|Quality Gate metadata|同AssetのQA ID経由で保存Gate Decision/package/rule version取得。実QA画像で確認|
+|23|Crop metadata|保存済みIntent/ratio/plan/範囲/target等。実QA画像で確認|
+|24|Color metadata|保存済みPalette/region/recipe。実QA画像で確認|
+|25|Background Remove metadata|保存済みbackend/出力/metrics/review/推奨。Sourceと派生出力IDに対応|
+|26|Dataset selection policy|Include LoRA OFF、REJECT、未登録ReferenceはTrainingから除外|
+|27|Synthetic policy|Reference側Include SyntheticとExport側明示ONの両方が必要|
+|28|Dry Run|出力予定数・先・警告を計算、ファイル0。実Reference2件は対象0|
+|29|Collision policy|Windows安全名、RENAME既定/SKIP、排他作成で上書きなし。一時fixtureで同名5件|
+|30|Manifest|全体`export_manifest.json`＋常時`snapshot.jsonl`。結果と実行時snapshotを保持|
+|31|Job / Progress|共通I/O Job、Completed/Skipped/Failed。実1件/5件成功、GPU Leaseなし|
+|32|Partial failure|一時fixtureで1件失敗・4件成功、PARTIALと成功file保持|
+|33|Cancel|一時fixtureで2件書いた後に取消、CANCELLED manifestと既存file保持|
+|34|Search / History|Feature内＋Global Search。Preset/形式/Character名/出力名/notes等、実履歴2件を表示|
+|35|Bonsai calls|0|
+|36|Runtime Lease|0|
+|37|Re-analysis|0。Caption/QA/Gate/Clothing/Crop/Color/BGを実行しない|
+|38|Large scan/hash|0。DBの限定取得・既知SHAのみ|
+|39|Source data changes|0。開始前の52既存tableを全行比較し、欠落・変更0。DB integrity ok、FK違反0|
+|40|New package/model|0|
+|41|Existing Feature regression|Python 132件、JavaScript 9件成功。B-10、Frontend、Data/Jobs、関連Featureを対象|
+|42|Known Issues|暗黙の関係は補完しない。Trainingは登録済みReference以外を除外。既存B-10初期2履歴のCharacter/出力名検索文字列は追加前のため空。Resumeなし|
+|43|B-11 readiness|開始可能。今回はB-11へ着手しない|
+|44|Backup / rollback|`phase-b-10-20260927-091224`。追加schema/Export保持でコードrevert。詳細は専用説明書|
+|45|Local commit hash|最終回答に記載（pushなし）|
+
+テストA〜R: A=1 Asset JSON、B/C/D=5 Asset JSONL/TXT/CSV、E/F/G=Training policy一時fixture＋実Reference Dry Run、H/I/J=公開snapshot一時fixture＋実QA画像、K/L=同名処理・Dry Run、M/N=partial/cancel一時fixture、O/P/Q=Bonsai OFF/Lease 0/再解析・scan・hash 0、R=関連回帰。実出力はWorkbench管理下の専用Export folderのみ。開始backup比で既存52 tableの行欠落・変更0。追加はschema_migrations 2、Job/Eventの実行履歴、`metadata_exports` tableのみ。

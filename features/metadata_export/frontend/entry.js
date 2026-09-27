@@ -1,0 +1,31 @@
+import {defineFeature} from '/frontend/shell/lifecycle.js';
+import {jobClient} from '/frontend/shared/job-client.js';
+import {createService} from './service.js';
+
+export const {mount,unmount,canLeave,saveDraft}=defineFeature(async context=>{
+ const $=id=>context.root.querySelector('#me-'+id),service=createService(context.api),api=service.action;
+ const el=(tag,text='')=>{const node=document.createElement(tag);node.textContent=text;return node;};
+ const say=message=>$('notice').textContent=message;
+ const task=fn=>context.operation(fn).catch(error=>{if(error.name!=='AbortError')say(error.message);});
+ const selected=new Map();let assetOffset=0,historyOffset=0,historyNext=null,preview=null,jobId=null;
+ const config=await api({action:'config'});
+ const invalidate=()=>{preview=null;$('start').disabled=true;$('plan').replaceChildren();};
+ const count=()=>{$('selected-count').textContent='Selected: '+selected.size;invalidate();};
+ function checks(root,values,checked){root.replaceChildren();for(const value of values){const label=el('label'),box=el('input');box.type='checkbox';box.value=value;box.checked=checked.includes(value);box.onchange=invalidate;label.append(box,document.createTextNode(' '+value));root.append(label);}}
+ checks($('formats'),config.formats,['JSON']);checks($('fields'),config.fields,config.presets.GENERAL_ARCHIVE);
+ const values=id=>[...$(id).querySelectorAll('input:checked')].map(x=>x.value);
+ const body=()=>({asset_ids:[...selected.keys()],preset:$('preset').value,formats:values('formats'),fields:values('fields'),options:{txt_mode:$('txt-mode').value,collision:$('collision').value,include_synthetic:$('synthetic').checked},notes:$('notes').value});
+ async function assets(){const rows=await api({action:'assets',query:$('asset-query').value.trim(),offset:assetOffset});$('assets').replaceChildren();for(const asset of rows){const label=el('label'),box=el('input');box.type='checkbox';box.checked=selected.has(asset.id);box.onchange=()=>{if(box.checked)selected.set(asset.id,asset);else selected.delete(asset.id);count();};label.append(box,document.createTextNode(' '+asset.relative_path+' · '+asset.mime+' · '+asset.id));$('assets').append(label);}$('asset-prev').disabled=!assetOffset;$('asset-next').disabled=rows.length<25;}
+ async function history(){const result=await api({action:'search',query:$('history-query').value,offset:historyOffset,limit:15});historyNext=result.next_offset;$('history').replaceChildren();for(const item of result.items){const card=el('article'),button=el('button',item.title);button.onclick=()=>task(()=>detail(item.record_id));card.append(button,el('span',' '+new Date(item.metadata.created*1000).toLocaleString()+' · '+item.metadata.asset_count+' Asset(s) · '+item.metadata.formats.join(', ')));$('history').append(card);}$('history-prev').disabled=!historyOffset;$('history-next').disabled=historyNext==null;}
+ async function detail(id){const record=await api({action:'get',id});const root=$('detail');root.replaceChildren(el('h4',record.preset+' · '+record.status),el('p',record.output_dir),el('p','Completed '+(record.counts.completed||0)+' · skipped '+record.counts.skipped+' · failed '+record.counts.failed),el('p',(record.warnings||[]).join('\n')));for(const name of record.files||[]){const link=el('a',name);link.href='/api/metadata_export/file/'+record.id+'/'+encodeURIComponent(name);link.target='_blank';link.rel='noopener';root.append(link,document.createTextNode('  '));}}
+ $('asset-search').onclick=()=>task(async()=>{assetOffset=0;await assets();});$('asset-prev').onclick=()=>task(async()=>{assetOffset=Math.max(0,assetOffset-25);await assets();});$('asset-next').onclick=()=>task(async()=>{assetOffset+=25;await assets();});
+ $('preset').onchange=()=>{checks($('fields'),config.fields,config.presets[$('preset').value]);invalidate();};for(const id of ['txt-mode','collision','synthetic','notes'])$(id).onchange=invalidate;
+ async function inspect(dry){preview=await api({action:dry?'dry_run':'preview',...body()});const p=preview;$('plan').textContent='Selected '+p.counts.selected+' · eligible '+p.counts.eligible+' · skipped '+p.counts.skipped+' · failed '+p.counts.failed+'\nJSON '+p.counts.json_files+' · TXT '+p.counts.txt_files+' · manifest '+p.counts.manifest_files+' · snapshot '+p.counts.snapshot_files+'\nOutput: '+p.output_dir+'\nWarnings ('+p.warnings.length+'):\n'+p.warnings.join('\n');$('start').disabled=!p.counts.eligible;say(dry?'Dry Run complete: files created 0':'Preview complete: files created 0');}
+ $('preview').onclick=()=>task(()=>inspect(false));$('dry-run').onclick=()=>task(()=>inspect(true));
+ const jobs=jobClient(context,'metadata_export',j=>{jobId=j.id||jobId;$('job').textContent=j.status+' · '+Math.round(j.progress||0)+'% · '+(j.message||j.error||'');$('cancel').disabled=!['queued','running','cancel_requested'].includes(j.status);if(['cancelled','failed','interrupted'].includes(j.status))task(history);},async result=>{say('Export '+result.status);await history();if(result.export_id)await detail(result.export_id);});
+ $('start').onclick=()=>task(async()=>{if(!preview)throw Error('Preview first');const j=await jobs.submit('export',{...body(),export_id:preview.id});jobId=j.id;invalidate();$('cancel').disabled=false;say('Queued IO Export Job '+j.id);});
+ $('cancel').onclick=()=>task(async()=>{if(!jobId)throw Error('No active Job');await service.cancel(jobId);say('Cancellation requested');});
+ $('history-search').onclick=()=>task(async()=>{historyOffset=0;await history();});$('history-prev').onclick=()=>task(async()=>{historyOffset=Math.max(0,historyOffset-15);await history();});$('history-next').onclick=()=>task(async()=>{historyOffset=historyNext;await history();});
+ await Promise.all([assets(),history()]);if(context.recordId)await detail(context.recordId);jobs.resume();
+ return {snapshot:()=>({selected:[...selected],assetOffset,historyOffset,preview}),restore:async state=>{selected.clear();for(const [id,asset] of state.selected||[])selected.set(id,asset);assetOffset=state.assetOffset||0;historyOffset=state.historyOffset||0;preview=state.preview||null;await Promise.all([assets(),history()]);$('selected-count').textContent='Selected: '+selected.size;$('start').disabled=!preview?.counts?.eligible;}};
+});

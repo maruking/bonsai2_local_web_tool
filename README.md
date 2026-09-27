@@ -26,6 +26,8 @@ BiRefNetは任意モデルとして未配置。Instagramの実投稿取得成功
 
 **Advanced Background Remove (Phase B-9)**: 02 IMAGE / VIDEOから、選択画像の特性と利用可能なbackendを確認し、既存U2Netp CPU workerで透過PNGを新規Assetに保存できます。結果のalpha/edge比較、review、Character関連、履歴検索に対応。現在は実行可能engineが1つのため複数backend比較は無効です。[操作・制約](ADVANCED_BACKGROUND_REMOVE.md)、[B-9報告](PHASE_B_REPORT.md)を参照してください。
 
+**Metadata Export (Phase B-10)**: 03 LIBRARYから、明示選択したAssetの保存済みmetadataをJSON/JSONL/TXT/CSVへローカル出力できます。Preview/Dry Run、学習用選択保護、Job取消、履歴に対応。[使い方](METADATA_EXPORT.md)、[B-10報告](PHASE_B_REPORT.md)を参照してください。
+
 ## Local Web UI とGPU共有
 
 `start_bonsai2_webui.bat` をダブルクリックすると、UIを `http://127.0.0.1:8765/` で起動しブラウザを開きます。

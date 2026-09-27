@@ -103,6 +103,11 @@ class AssetService:
         self.repository.status(ident,'failed',reason)
     def get_asset(self, ident):return self.repository.get(ident)
     def get_metadata(self, ident):return self.get_asset(ident)
+    def parent_id(self, ident):
+        """Read cached provenance without touching Asset bytes or the filesystem."""
+        with self.database.connect() as con:
+            row=con.execute('SELECT parent_id FROM asset_relations WHERE child_id=? ORDER BY parent_id LIMIT 1',(ident,)).fetchone()
+        return row['parent_id'] if row else None
     def find_registered(self, root_id, relative_path):
         """Read cached identity only, without file reads, registration or hashing."""
         row=self.repository.find(root_id,relative_path)
@@ -110,6 +115,10 @@ class AssetService:
     def list_assets(self, limit=25, offset=0):
         """Bounded public metadata for feature asset pickers, without local paths."""
         rows=self.repository.list(limit=min(50,max(1,int(limit))),offset=max(0,int(offset)),status='ready')
+        return [{k:r[k] for k in ('id','relative_path','mime','width','height','source','created_at')} for r in rows]
+    def search_assets(self,query='',limit=25,offset=0):
+        if not isinstance(query,str) or len(query)>200:raise ValueError('Invalid Asset search')
+        rows=self.repository.search(query,min(50,max(1,int(limit))),max(0,int(offset)))
         return [{k:r[k] for k in ('id','relative_path','mime','width','height','source','created_at')} for r in rows]
     def resolve_asset(self, ident):
         value=self.get_asset(ident)
