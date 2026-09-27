@@ -3,6 +3,7 @@
 [data-feature="step_tracker"] .st-card{padding:16px;margin:14px 0;border:1px solid var(--border,#394457);border-radius:10px}
 [data-feature="step_tracker"] label{display:inline-flex;flex-direction:column;gap:4px;margin:6px}
 [data-feature="step_tracker"] input,[data-feature="step_tracker"] select{max-width:min(320px,80vw)}
+[data-feature="step_tracker"] textarea{max-width:min(500px,85vw)}
 [data-feature="step_tracker"] button{margin:4px}
 [data-feature="step_tracker"] table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}
 [data-feature="step_tracker"] th,[data-feature="step_tracker"] td{padding:8px;border-bottom:1px solid var(--border,#394457);text-align:left}
@@ -16,3 +17,4 @@
 [data-feature="step_tracker"] .st-detail-grid pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 [data-feature="step_tracker"] .st-preview-row{padding:9px;border:1px solid var(--border,#394457);border-radius:7px;margin:6px 0}
 [data-feature="step_tracker"] .st-conflict,[data-feature="step_tracker"] #st-notice{color:var(--accent,#dcbe79)}
+[data-feature="step_tracker"] #st-agents-diff pre,[data-feature="step_tracker"] #st-bootstrap-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}

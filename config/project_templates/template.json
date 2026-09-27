@@ -1,0 +1,7 @@
+{
+  "id": "common-ai-development",
+  "version": 1,
+  "source": "AGENTS_COMMON.md",
+  "output_path": "AGENTS.md",
+  "context_path": "PROJECT_CONTEXT.md"
+}

@@ -27,8 +27,21 @@ def routes(context):
             if not row:
                 raise ValueError('Step not found')
             return row
-        if op == 'create_project':
-            return service.create_project(body.get('fields', {}))
+        if op == 'bootstrap_preview':
+            return service.bootstrap.preview_new(body.get('fields', {}))
+        if op == 'bootstrap_apply':
+            return service.bootstrap.apply_new(body.get('fields', {}), body.get('fingerprint'))
+        if op == 'agents_status':
+            return service.bootstrap.agents_status(body.get('project_id'))
+        if op == 'agents_preview':
+            return service.bootstrap.preview_agents(body.get('project_id'))
+        if op == 'agents_apply':
+            return service.bootstrap.apply_agents(body.get('project_id'), body.get('fingerprint'), body.get('approved'))
+        if op == 'remote_preview':
+            return service.bootstrap.preview_remote(body.get('project_id'), body.get('name'), body.get('url'))
+        if op == 'remote_apply':
+            return service.bootstrap.apply_remote(body.get('project_id'), body.get('name'), body.get('url'),
+                                                  body.get('fingerprint'), body.get('approved'))
         if op == 'import_preview':
             return service.import_preview(body.get('kind'), body.get('text'), body.get('filename'))
         if op == 'import_apply':

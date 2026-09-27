@@ -32,7 +32,7 @@ class StepTrackerTests(unittest.TestCase):
                 con.execute('CREATE TABLE existing_feature(id TEXT PRIMARY KEY, value TEXT)')
                 con.execute('INSERT INTO existing_feature VALUES(?,?)', ('keep', 'original'))
         runner = MigrationRunner(self.db, discover(ROOT, owners={'step_tracker'}))
-        self.assertEqual(len(runner.plan()), 1)
+        self.assertEqual(len(runner.plan()), 2)
         runner.apply(root / 'migration.json', root / 'backup.db')
         self.root = root
         self.service = Service(self.db, root)

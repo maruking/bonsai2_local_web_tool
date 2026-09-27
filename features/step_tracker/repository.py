@@ -47,21 +47,38 @@ class Repository:
             return decode(con.execute('SELECT * FROM development_steps WHERE project_id=? AND step_id=?',
                                       (project_id, step_id)).fetchone())
 
-    def put_project(self, value, path):
+    def put_project(self, value, path, *, install=None):
         project = value['project']; ident = project['id']; stamp = now()
+        remote = value.get('repository', {})
+        agents = value.get('agents', {})
+        context = value.get('project_context', {})
         with self.database.transaction() as con:
             row = con.execute('SELECT * FROM development_projects WHERE project_id=?', (ident,)).fetchone()
             payload = json.dumps(value, ensure_ascii=False)
             revision = digest(value, 'project')
             if row:
-                con.execute('UPDATE development_projects SET name=?,description=?,root_path=?,repository_type=?,repository_branch=?,definition_path=?,definition_hash=?,definition_json=?,updated_at=? WHERE project_id=?',
+                con.execute('UPDATE development_projects SET name=?,description=?,root_path=?,repository_type=?,repository_branch=?,definition_path=?,definition_hash=?,definition_json=?,remote_name=?,remote_url=?,agents_template=?,template_version=?,agents_output_path=?,context_path=?,updated_at=? WHERE project_id=?',
                             (project['name'], project.get('description', ''), value['root']['path'], value.get('repository', {}).get('type', 'git'),
-                             value.get('repository', {}).get('branch', ''), path, revision, payload, stamp, ident))
+                             remote.get('branch', ''), path, revision, payload, remote.get('remote_name', ''), remote.get('remote_url', ''),
+                             agents.get('template', ''), agents.get('template_version'), agents.get('output_path', 'AGENTS.md'),
+                             context.get('output_path', 'PROJECT_CONTEXT.md'), stamp, ident))
             else:
-                con.execute('INSERT INTO development_projects VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+                con.execute('INSERT INTO development_projects(project_id,name,description,root_path,repository_type,repository_branch,status,definition_path,definition_hash,definition_json,created_at,updated_at,remote_name,remote_url,agents_template,template_version,installed_version,agents_output_path,agents_installed_hash,context_path) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                             (ident, project['name'], project.get('description', ''), value['root']['path'], value.get('repository', {}).get('type', 'git'),
-                             value.get('repository', {}).get('branch', ''), project.get('status', 'ACTIVE'), path, revision, payload, stamp, stamp))
+                             remote.get('branch', ''), project.get('status', 'ACTIVE'), path, revision, payload, stamp, stamp,
+                             remote.get('remote_name', ''), remote.get('remote_url', ''), agents.get('template', ''), agents.get('template_version'),
+                             0, agents.get('output_path', 'AGENTS.md'), None, context.get('output_path', 'PROJECT_CONTEXT.md')))
+            if install is not None:
+                version, content_hash = install
+                con.execute('UPDATE development_projects SET installed_version=?,agents_installed_hash=? WHERE project_id=?',
+                            (version, content_hash, ident))
         return self.project(ident)
+
+    def record_agent_install(self, project_id, version, content_hash, definition, path):
+        """Actual installation metadata is runtime-owned; YAML cannot roll it back."""
+        if definition['project']['id'] != project_id:
+            raise ValueError('Project ID mismatch')
+        return self.put_project(definition, path, install=(version, content_hash))
 
     def put_step(self, value, path):
         step = value['step']; project_id, step_id = step['project_id'], step['id']; stamp = now()

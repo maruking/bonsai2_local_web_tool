@@ -8,11 +8,32 @@ root:
 repository:
   type: git
   branch: codex/phase-b-11-prompt-dialects
+  remote_name: ''
+  remote_url: ''
 actors:
-  owner: [MARU]
-  planners: [CHAPPY_LOCAL]
-  implementers: [CODEX, COPILOT]
-  local_ai: [BONSAI]
+  owner:
+  - MARU
+  planners:
+  - CHAPPY_LOCAL
+  implementers:
+  - CODEX
+  - COPILOT
+  local_ai:
+  - BONSAI
+agents:
+  template: common-ai-development
+  template_version: 1
+  installed_version: 1
+  output_path: AGENTS.md
+  installed_sha256: 06a5667a9cf95d9cfbcbf2bf9b0aa67b24fc7edde7b932288633af55f550c427
+project_context:
+  output_path: PROJECT_CONTEXT.md
+  architecture: Python modular monolith with Feature Registry, Router, Service, Repository,
+    SQLite, and vanilla JavaScript ES Modules.
+  runtime: Windows 11; Workbench dedicated Python venv; optional Bonsai 2 inference
+    on the shared RTX 4090 through Runtime Lease.
+  notes: ComfyUI, model files, workflow sources, and system CUDA/Driver remain separate.
+    Step Tracker YAML is under project_control/steps/.
 status_policy:
   implementation_complete: VERIFY
   accepted_complete: DONE

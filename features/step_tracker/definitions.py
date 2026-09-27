@@ -75,6 +75,22 @@ def validate(value, kind):
             raise ValueError('Only git repositories are supported in C-1')
         if not isinstance(repo.get('branch', ''), str):
             raise ValueError('repository.branch must be text')
+        if not isinstance(repo.get('remote_name', ''), str) or not isinstance(repo.get('remote_url', ''), str):
+            raise ValueError('repository remote fields must be text')
+        agents = mapping(value.get('agents', {}), 'agents')
+        if agents:
+            if agents.get('template') != 'common-ai-development' or agents.get('output_path') != 'AGENTS.md':
+                raise ValueError('agents must use the common template and root AGENTS.md')
+            for field in ('template_version', 'installed_version'):
+                if type(agents.get(field)) is not int or agents[field] < 0:
+                    raise ValueError('Invalid agents.' + field)
+            if agents['template_version'] < 1 or agents['installed_version'] > agents['template_version']:
+                raise ValueError('Invalid agents template version order')
+            if agents.get('installed_sha256') is not None and not isinstance(agents['installed_sha256'], str):
+                raise ValueError('Invalid agents.installed_sha256')
+        context = mapping(value.get('project_context', {}), 'project_context')
+        if context and context.get('output_path') != 'PROJECT_CONTEXT.md':
+            raise ValueError('Project context must be at root PROJECT_CONTEXT.md')
         actors = mapping(value.get('actors', {}), 'actors')
         for role, names in actors.items():
             if not isinstance(names, list) or any(not isinstance(name, str) or name not in ACTORS for name in names):
@@ -111,6 +127,9 @@ def editable(value, kind):
     data = json.loads(json.dumps(value))
     if kind == 'project':
         data['project'].pop('status', None)
+        if isinstance(data.get('agents'), dict):
+            data['agents'].pop('installed_version', None)
+            data['agents'].pop('installed_sha256', None)
     else:
         data['step'].pop('status', None)
         data.pop('result', None)

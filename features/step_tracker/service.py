@@ -9,12 +9,14 @@ import yaml
 
 from .definitions import ID, digest, differences, parse
 from .repository import Repository
+from .bootstrap import ProjectBootstrap
 
 
 class Service:
     def __init__(self, database, root):
         self.repository = Repository(database)
         self.root = Path(root).resolve()
+        self.bootstrap = ProjectBootstrap(self.repository, self.root)
         self.lock = threading.RLock()
 
     def _existing(self, kind, value):
@@ -96,13 +98,31 @@ class Service:
         if imports.exists():
             paths += sorted(imports.rglob('*.yaml'))
             paths += sorted(imports.rglob('*.yml'))
+        for project in self.repository.projects():
+            declared = Path(project['root_path'])
+            if not declared.is_absolute():
+                continue
+            external = declared.resolve()
+            if external == self.root or not external.is_dir():
+                continue
+            foreign = external / 'project_control'
+            paths.append(foreign / 'project.yaml')
+            if (foreign / 'steps').is_dir():
+                paths += sorted((foreign / 'steps').rglob('*.yaml'))
+                paths += sorted((foreign / 'steps').rglob('*.yml'))
+        paths = list(dict.fromkeys(paths))
         if len(paths) > 200:
             raise ValueError('Too many YAML definitions (limit 200)')
         result = []
         for path in paths:
-            if path.is_file() and path.resolve().is_relative_to(control.resolve()):
+            allowed = path.resolve().is_relative_to(control.resolve()) or any(
+                Path(row['root_path']).is_absolute() and
+                path.resolve().is_relative_to(Path(row['root_path']).resolve() / 'project_control')
+                for row in self.repository.projects())
+            if path.is_file() and allowed:
                 kind = 'project' if path.name == 'project.yaml' else 'step'
-                result.append((kind, path.relative_to(self.root).as_posix(), path.read_text(encoding='utf-8-sig')))
+                label = path.relative_to(self.root).as_posix() if path.is_relative_to(self.root) else str(path)
+                result.append((kind, label, path.read_text(encoding='utf-8-sig')))
         return result
 
     def sync_preview(self):
@@ -170,27 +190,6 @@ class Service:
                     self._put(kind, parse(text, kind), entry['path'])
                 applied.append(dict(entry, applied=entry['action'] in ('ADD', 'UPDATE')))
             return applied
-
-    def create_project(self, fields):
-        ident = str(fields.get('id', '')).strip()
-        if not ID.fullmatch(ident):
-            raise ValueError('Invalid project ID')
-        if not all(isinstance(fields.get(key), str) and fields[key].strip()
-                   for key in ('name', 'root_path', 'branch', 'owner', 'planner', 'implementer')):
-            raise ValueError('Name, root, branch, owner, planner and implementer are required')
-        value = dict(project=dict(id=ident, name=fields.get('name'), description=fields.get('description', ''), status='ACTIVE'),
-                     root=dict(path=fields.get('root_path')),
-                     repository=dict(type='git', branch=fields.get('branch')),
-                     actors=dict(owner=[fields.get('owner')], planners=[fields.get('planner')],
-                                 implementers=[fields.get('implementer')], local_ai=[]),
-                     status_policy=dict(implementation_complete='VERIFY', accepted_complete='DONE'),
-                     knowledge=dict(raw_sources=[], auto_accept=False),
-                     shared_knowledge=dict(enabled=False, google_drive_sync=False))
-        text = yaml.safe_dump(value, allow_unicode=True, sort_keys=False)
-        preview = self.import_preview('project', text, 'project.yaml')
-        if preview['action'] != 'ADD':
-            raise ValueError('Project already exists')
-        return self.import_apply('project', text, 'project.yaml', preview['fingerprint'])
 
     def snapshot(self, project_id, step_id):
         row = self.repository.step(project_id, step_id)
