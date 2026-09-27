@@ -1,0 +1,33 @@
+step:
+  id: C-1
+  project_id: maru-local-ai-workbench
+  title: Step Tracker Core
+  status: DOING
+objective: Build the multi-project Step Tracker with safe YAML definition sync and SQLite runtime state.
+actors:
+  owner: [MARU]
+  planner: [CHAPPY_LOCAL]
+  implementer: [CODEX]
+  future_knowledge_processor: [BONSAI]
+inputs:
+  - Phase C-1 specification
+  - Existing Feature Registry, Router, Service, Repository and SQLite architecture
+outputs:
+  - Project Registry and Step Registry
+  - Project and Step YAML import, preview and manual sync
+  - Project selector and Step Tracker UI
+  - Step result storage and YAML snapshot export
+  - Documentation and tests
+completion_criteria:
+  - Preserve SQLite runtime status and results when syncing definitions
+  - Support ADD, UPDATE, NO_CHANGE and CONFLICT previews
+  - Keep separate projects isolated, including duplicate step IDs
+  - Backfill this step as VERIFY with actual Git commits and result
+  - Preserve existing DB data and pass regression tests
+git:
+  branch: codex/phase-b-11-prompt-dialects
+  start_commit: f4408a149e615da064156780a15f93eb1893e9ed
+  result_commit: null
+result: null
+knowledge: null
+next_step: C-2

@@ -233,3 +233,6 @@ Image Tools ownerの公開 `background_public` を通じて既存モデルregist
 [B-12最小契約](B12_KNOWLEDGE_CONTRACT.md)にStep Result、Execution Trace、Result Compression、Knowledge Candidateの保存形式を定義。Chat Archive RAG所有の追加migration `002.sql` は評価Run・Query・検索結果・Trace・圧縮・審査待ち候補を共有SQLiteへ保存し、既存RAGのSource/Chunk/FTS schemaを変更しない。`scripts/evaluate_rag_b12.py` は既存の増分Index、Search OnlyのFTS5/substring検索、Ask ArchiveのBonsai起動前の候補抽出をCPUで実行する。評価対象は`ai_doc`のMarkdown 10件だけで、Internal Chatは索引に残すが評価Filterから除外する。
 
 Step Resultは`VERIFY`。14 Queryのうち正解資料が存在する12件について文書単位の推定Recall 17/22、推定Precision 17/33。自然文の取りこぼし2件、Historyの取りこぼし1件、Cross Project資料なし2件を記録。Vectorは今回追加せず、後日の検討候補とした。候補3件はすべて`REVIEW_REQUIRED`で、Accepted Shared Knowledgeへの書込みはない。根拠・制限は[評価報告](RAG_EVALUATION_B12.md)を参照。
+# Phase C-1 — Step Tracker Core (2026-09-27)
+
+24番目のFeature `features/step_tracker`を05 SYSTEMへ追加。Project/Step YAMLは`project_control/`に置き、Preview/承認後に共有SQLiteの`development_projects` / `development_steps`へImportする。YAMLは設計定義、SQLiteはStatus・日時・結果・Git実績の正本。定義差分のみ同期し、Runtime項目は保護する。Project selectorはFeature内state更新で切替え、`project_id + step_id`で隔離する。C-1の実装commitをResultへbackfillし、VERIFY snapshotを別ファイルへ出す。C-2以降のTrace/Compression/Knowledgeは未実装。詳細は[STEP_TRACKER.md](STEP_TRACKER.md)。

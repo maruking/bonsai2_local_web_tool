@@ -1,0 +1,18 @@
+[data-feature="step_tracker"] .st-shell{padding:16px;max-width:1200px;margin:auto}
+[data-feature="step_tracker"] .st-toolbar,[data-feature="step_tracker"] .st-imports,[data-feature="step_tracker"] #st-create{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+[data-feature="step_tracker"] .st-card{padding:16px;margin:14px 0;border:1px solid var(--border,#394457);border-radius:10px}
+[data-feature="step_tracker"] label{display:inline-flex;flex-direction:column;gap:4px;margin:6px}
+[data-feature="step_tracker"] input,[data-feature="step_tracker"] select{max-width:min(320px,80vw)}
+[data-feature="step_tracker"] button{margin:4px}
+[data-feature="step_tracker"] table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}
+[data-feature="step_tracker"] th,[data-feature="step_tracker"] td{padding:8px;border-bottom:1px solid var(--border,#394457);text-align:left}
+[data-feature="step_tracker"] .st-badge{display:inline-block;padding:3px 8px;border-radius:8px;font-weight:bold}
+[data-feature="step_tracker"] .st-TODO{background:#455067}
+[data-feature="step_tracker"] .st-DOING{background:#24516c}
+[data-feature="step_tracker"] .st-VERIFY{background:#705627}
+[data-feature="step_tracker"] .st-DONE{background:#245b45}
+[data-feature="step_tracker"] .st-HOLD{background:#6b3d48}
+[data-feature="step_tracker"] .st-detail-grid{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:8px}
+[data-feature="step_tracker"] .st-detail-grid pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+[data-feature="step_tracker"] .st-preview-row{padding:9px;border:1px solid var(--border,#394457);border-radius:7px;margin:6px 0}
+[data-feature="step_tracker"] .st-conflict,[data-feature="step_tracker"] #st-notice{color:var(--accent,#dcbe79)}

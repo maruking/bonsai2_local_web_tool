@@ -1,0 +1,24 @@
+project:
+  id: maru-local-ai-workbench
+  name: MARU Local AI Workbench
+  description: Local AI Workbench and Phase C development
+  status: ACTIVE
+root:
+  path: C:\Users\maruk\Models\Bonsai-demo\projects\bonsai2-poc
+repository:
+  type: git
+  branch: codex/phase-b-11-prompt-dialects
+actors:
+  owner: [MARU]
+  planners: [CHAPPY_LOCAL]
+  implementers: [CODEX, COPILOT]
+  local_ai: [BONSAI]
+status_policy:
+  implementation_complete: VERIFY
+  accepted_complete: DONE
+knowledge:
+  raw_sources: []
+  auto_accept: false
+shared_knowledge:
+  enabled: false
+  google_drive_sync: false
