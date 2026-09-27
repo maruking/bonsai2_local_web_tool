@@ -2,6 +2,7 @@ import json,hashlib,time,threading,math,re
 from pathlib import Path
 from .chunking import parse
 from .repository import KnowledgeRepository
+from .lexical import expanded_search, variants
 from backend.services.search import Query
 from backend.services.job_context import JobCancelled,JobInterrupted
 class KnowledgeService:
@@ -63,11 +64,10 @@ class KnowledgeService:
  def retrieve(self,ctx,body):
   cfg=getattr(ctx,'job',{}).get('config',{}).get('feature') or self.config();q=Query.parse(dict(body,limit=50,offset=0))
   if not q.text:raise ValueError('Question required')
-  terms=re.findall(r'[A-Za-z0-9][A-Za-z0-9_-]*',q.text)
-  if not terms:
-   japanese=re.findall(r'[一-龯ぁ-んァ-ヶ]+',q.text);terms=[part[i:i+2] for part in japanese for i in range(len(part)-1) if part[i:i+2] not in {'につ','つい','いて','とは','です','した','何を','する','ます','教え','えて','てく','くだ','ださ','さい'}]
-  retrieval=Query(' '.join(dict.fromkeys(terms))[:300] if terms else q.text,dict(q.filters,retrieval=True),50,0)
-  candidates=self.repository.search(retrieval)['items'];chosen=[];counts={};used=0;tokens=0;hashes=set()
+  planned=variants(q.text)
+  candidates=(expanded_search(self.repository,q.text,q.filters) if len(planned)>2
+              else self.repository.search(Query(planned[-1],dict(q.filters,retrieval=True),50,0))['items'])
+  chosen=[];counts={};used=0;tokens=0;hashes=set()
   for item in candidates:
    ctx.check();c=self.repository.chunk(item['record_id']);sid=c['source_id']
    if c['status']!='ready':continue

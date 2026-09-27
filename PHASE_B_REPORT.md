@@ -514,3 +514,23 @@ Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引�
 |Backup|`C:\Users\maruk\Models\Bonsai-demo\backups\migration-20260927-172539-0.db`。旧業務44 tableの全行比較で差分0、DB integrity ok、FK違反0|
 
 実際の検索順位・method・引用Chunk・失敗型、圧縮内容、候補の出典は[評価報告](RAG_EVALUATION_B12.md)。次はQuery正規化や日本語の分かち方を見直し、必要な別Project資料だけを別途キュレーションした上で再評価する。Step Tracker UIやShared Knowledge本体には着手しない。
+
+## B-12 VERIFY Improvement Pass (2026-09-27)
+
+最終Run `a766caa805d241f9a7c79857531b3b95` は **VERIFY継続**。同一10原本・同一14 Query・同一正解文書を使用し、原本SHA-256一致を確認した。追加資料は0。C1/C2は`SOURCE_COVERAGE_FAIL`として検索失敗と別集計した。
+
+|項目|旧Run → 最終Run|
+|---|---|
+|文書Recall / Precision|0.7727 → 1.0000 / 0.5152 → 0.6286|
+|Top-6 chunk precision|0.4500 → 0.5385（旧Runの保存Chunkを新しい同一規則で再判定）|
+|Exact / Partial|3 GOOD → 3 GOOD / 2 GOOD・1 WEAK → 3 GOOD|
+|Natural / Historical|1 GOOD・2 WEAK・1 FAIL → 2 GOOD・2 WEAK / 1 GOOD・1 FAIL → 2 GOOD|
+|N4 / H1|期待資料が圏外 → 取得。最初の根拠Chunkは両方1位|
+|N1 / N2 / P2|N1根拠Chunk 4位→1位、N2圏外→1位、P2のREADMEを取得|
+|検索失敗 / 資料不足|2 / 2 → 0 / 2|
+|Vector判断|`VECTOR_RECOMMENDED_LATER` → `INSUFFICIENT_EVIDENCE`。Embedding/Vector実装0|
+|Candidate|新Runに2件、全件`REVIEW_REQUIRED`。旧3件も維持|
+
+小さな決定論的Alias辞書でFTS5/substringの結果を併合し、Chunk IDで重複除去した。検索が既に有効なExact、H2、N3の経路は維持。評価では`document_relevant`と`chunk_relevant`を分け、上位6件の根拠語群を判定した。N1/N4の文書PrecisionとN3/H1のChunk Precisionはなお弱い。評価用Chunkラベルは監査可能な語群ルールであり、独立した人手判定ではない。したがってDONEには進めない。
+
+詳細な14件のBefore/After、順位、圧縮、Trace、Candidateは[評価報告](RAG_EVALUATION_B12.md)と`results/b12_improvement_a766caa805d241f9a7c79857531b3b95.json`に保存。共有DBはRun/Query/Result/Trace/Compression/Candidateの追記のみでintegrity `ok`、FK違反0。既存Raw Source変更0、既存Run保持、Shared Knowledge書込0、Google Drive同期0、Bonsai呼出0、Vector/Embedding 0。関連B-12 2件・Stage 6 12件のテストが成功。実行前バックアップは`C:\Users\maruk\Models\Bonsai-demo\backups\b12-improvement-20260927-182710.db`。

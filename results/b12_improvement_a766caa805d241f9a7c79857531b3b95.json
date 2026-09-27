@@ -1,0 +1,480 @@
+{
+  "old_run_id": "2a3657ac1dd74e2497ea19bb7c9dea65",
+  "new_run_id": "a766caa805d241f9a7c79857531b3b95",
+  "old_metrics": {
+    "query_count": 14,
+    "scored_query_count": 12,
+    "expected_count": 22,
+    "retrieved_count": 33,
+    "relevant_count": 17,
+    "irrelevant_count": 16,
+    "missed_count": 5,
+    "recall_estimate": 0.7727,
+    "precision_estimate": 0.5152,
+    "by_type": {
+      "CROSS_PROJECT": {
+        "FAIL": 2
+      },
+      "EXACT": {
+        "GOOD": 3
+      },
+      "HISTORICAL": {
+        "FAIL": 1,
+        "GOOD": 1
+      },
+      "NATURAL_LANGUAGE": {
+        "WEAK": 2,
+        "GOOD": 1,
+        "FAIL": 1
+      },
+      "PARTIAL": {
+        "GOOD": 2,
+        "WEAK": 1
+      }
+    },
+    "failed_query_count": 4,
+    "weak_query_count": 3,
+    "top_k_chunk_precision": 0.45,
+    "relevant_chunk_count": 18,
+    "irrelevant_chunk_count": 22,
+    "retrieval_fail_count": 2,
+    "source_coverage_fail_count": 2
+  },
+  "new_metrics": {
+    "query_count": 14,
+    "scored_query_count": 12,
+    "expected_count": 22,
+    "retrieved_count": 35,
+    "relevant_count": 22,
+    "irrelevant_count": 13,
+    "missed_count": 0,
+    "recall_estimate": 1.0,
+    "precision_estimate": 0.6286,
+    "top_k_chunk_precision": 0.5385,
+    "relevant_chunk_count": 28,
+    "irrelevant_chunk_count": 24,
+    "retrieval_fail_count": 0,
+    "source_coverage_fail_count": 2,
+    "by_type": {
+      "CROSS_PROJECT": {
+        "FAIL": 2
+      },
+      "EXACT": {
+        "GOOD": 3
+      },
+      "HISTORICAL": {
+        "GOOD": 2
+      },
+      "NATURAL_LANGUAGE": {
+        "WEAK": 2,
+        "GOOD": 2
+      },
+      "PARTIAL": {
+        "GOOD": 3
+      }
+    },
+    "failed_query_count": 2,
+    "weak_query_count": 2
+  },
+  "queries": [
+    {
+      "query_id": "C1",
+      "query": "Codex Step Tracker status schema",
+      "query_type": "CROSS_PROJECT",
+      "old_status": "FAIL",
+      "new_status": "FAIL",
+      "old_failure": "SOURCE_MISSING",
+      "new_failure": "SOURCE_MISSING",
+      "old_document_relevant": 0,
+      "old_document_irrelevant": 0,
+      "new_document_relevant": 0,
+      "new_document_irrelevant": 0,
+      "old_chunk_relevant": 0,
+      "old_chunk_irrelevant": 0,
+      "new_chunk_relevant": 0,
+      "new_chunk_irrelevant": 0,
+      "old_first_relevant_rank": null,
+      "new_first_relevant_rank": null,
+      "old_documents": [],
+      "new_documents": [],
+      "change_reason": "unchanged search path; chunk labels re-evaluated"
+    },
+    {
+      "query_id": "C2",
+      "query": "Chappy Shared Knowledge Google Drive 同期",
+      "query_type": "CROSS_PROJECT",
+      "old_status": "FAIL",
+      "new_status": "FAIL",
+      "old_failure": "SOURCE_MISSING",
+      "new_failure": "SOURCE_MISSING",
+      "old_document_relevant": 0,
+      "old_document_irrelevant": 0,
+      "new_document_relevant": 0,
+      "new_document_irrelevant": 0,
+      "old_chunk_relevant": 0,
+      "old_chunk_irrelevant": 0,
+      "new_chunk_relevant": 0,
+      "new_chunk_irrelevant": 0,
+      "old_first_relevant_rank": null,
+      "new_first_relevant_rank": null,
+      "old_documents": [],
+      "new_documents": [],
+      "change_reason": "unchanged search path; chunk labels re-evaluated"
+    },
+    {
+      "query_id": "E1",
+      "query": "maru.prompt.intent",
+      "query_type": "EXACT",
+      "old_status": "GOOD",
+      "new_status": "GOOD",
+      "old_failure": null,
+      "new_failure": null,
+      "old_document_relevant": 2,
+      "old_document_irrelevant": 1,
+      "new_document_relevant": 2,
+      "new_document_irrelevant": 1,
+      "old_chunk_relevant": 3,
+      "old_chunk_irrelevant": 1,
+      "new_chunk_relevant": 3,
+      "new_chunk_irrelevant": 1,
+      "old_first_relevant_rank": 1,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "PROMPT_DIALECTS.md",
+        "ARCHITECTURE.md",
+        "PHASE_B_REPORT.md"
+      ],
+      "new_documents": [
+        "PROMPT_DIALECTS.md",
+        "ARCHITECTURE.md",
+        "PHASE_B_REPORT.md"
+      ],
+      "change_reason": "unchanged search path; chunk labels re-evaluated"
+    },
+    {
+      "query_id": "E2",
+      "query": "character_clothing_states",
+      "query_type": "EXACT",
+      "old_status": "GOOD",
+      "new_status": "GOOD",
+      "old_failure": null,
+      "new_failure": null,
+      "old_document_relevant": 2,
+      "old_document_irrelevant": 0,
+      "new_document_relevant": 2,
+      "new_document_irrelevant": 0,
+      "old_chunk_relevant": 2,
+      "old_chunk_irrelevant": 0,
+      "new_chunk_relevant": 2,
+      "new_chunk_irrelevant": 0,
+      "old_first_relevant_rank": 1,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "CHARACTER_MANAGER.md",
+        "ARCHITECTURE.md"
+      ],
+      "new_documents": [
+        "CHARACTER_MANAGER.md",
+        "ARCHITECTURE.md"
+      ],
+      "change_reason": "unchanged search path; chunk labels re-evaluated"
+    },
+    {
+      "query_id": "E3",
+      "query": "Laplacian",
+      "query_type": "EXACT",
+      "old_status": "GOOD",
+      "new_status": "GOOD",
+      "old_failure": null,
+      "new_failure": null,
+      "old_document_relevant": 1,
+      "old_document_irrelevant": 0,
+      "new_document_relevant": 1,
+      "new_document_irrelevant": 0,
+      "old_chunk_relevant": 1,
+      "old_chunk_irrelevant": 0,
+      "new_chunk_relevant": 1,
+      "new_chunk_irrelevant": 0,
+      "old_first_relevant_rank": 1,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "GENERATION_QA.md"
+      ],
+      "new_documents": [
+        "GENERATION_QA.md"
+      ],
+      "change_reason": "unchanged search path; chunk labels re-evaluated"
+    },
+    {
+      "query_id": "H1",
+      "query": "Workflow Analyzer 保留 理由",
+      "query_type": "HISTORICAL",
+      "old_status": "FAIL",
+      "new_status": "GOOD",
+      "old_failure": "NO_RESULT",
+      "new_failure": null,
+      "old_document_relevant": 0,
+      "old_document_irrelevant": 0,
+      "new_document_relevant": 2,
+      "new_document_irrelevant": 0,
+      "old_chunk_relevant": 0,
+      "old_chunk_irrelevant": 0,
+      "new_chunk_relevant": 1,
+      "new_chunk_irrelevant": 5,
+      "old_first_relevant_rank": null,
+      "new_first_relevant_rank": 1,
+      "old_documents": [],
+      "new_documents": [
+        "PHASE_B_REPORT.md",
+        "ARCHITECTURE.md"
+      ],
+      "change_reason": "alias expansion and evidence ranking"
+    },
+    {
+      "query_id": "H2",
+      "query": "B-9 部分成功 理由",
+      "query_type": "HISTORICAL",
+      "old_status": "GOOD",
+      "new_status": "GOOD",
+      "old_failure": null,
+      "new_failure": null,
+      "old_document_relevant": 1,
+      "old_document_irrelevant": 0,
+      "new_document_relevant": 1,
+      "new_document_irrelevant": 0,
+      "old_chunk_relevant": 1,
+      "old_chunk_irrelevant": 1,
+      "new_chunk_relevant": 1,
+      "new_chunk_irrelevant": 1,
+      "old_first_relevant_rank": 2,
+      "new_first_relevant_rank": 2,
+      "old_documents": [
+        "PHASE_B_REPORT.md"
+      ],
+      "new_documents": [
+        "PHASE_B_REPORT.md"
+      ],
+      "change_reason": "existing retrieval preserved; chunk labels measured"
+    },
+    {
+      "query_id": "N1",
+      "query": "Characterの髪色を固定する仕組み",
+      "query_type": "NATURAL_LANGUAGE",
+      "old_status": "WEAK",
+      "new_status": "WEAK",
+      "old_failure": "LOW_PRECISION",
+      "new_failure": "LOW_PRECISION",
+      "old_document_relevant": 1,
+      "old_document_irrelevant": 4,
+      "new_document_relevant": 1,
+      "new_document_irrelevant": 3,
+      "old_chunk_relevant": 1,
+      "old_chunk_irrelevant": 5,
+      "new_chunk_relevant": 2,
+      "new_chunk_irrelevant": 4,
+      "old_first_relevant_rank": 4,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "CHARACTER_MANAGER.md",
+        "ARCHITECTURE.md",
+        "README.md",
+        "PHASE_B_REPORT.md",
+        "QUALITY_GATE.md"
+      ],
+      "new_documents": [
+        "CHARACTER_MANAGER.md",
+        "PHASE_B_REPORT.md",
+        "PROMPT_DIALECTS.md",
+        "ARCHITECTURE.md"
+      ],
+      "change_reason": "alias expansion and evidence ranking"
+    },
+    {
+      "query_id": "N2",
+      "query": "背景を透過してCharacter Referenceとして使う方法",
+      "query_type": "NATURAL_LANGUAGE",
+      "old_status": "WEAK",
+      "new_status": "GOOD",
+      "old_failure": "SEMANTIC_GAP",
+      "new_failure": null,
+      "old_document_relevant": 1,
+      "old_document_irrelevant": 3,
+      "new_document_relevant": 2,
+      "new_document_irrelevant": 1,
+      "old_chunk_relevant": 0,
+      "old_chunk_irrelevant": 5,
+      "new_chunk_relevant": 3,
+      "new_chunk_irrelevant": 1,
+      "old_first_relevant_rank": null,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "CHARACTER_MANAGER.md",
+        "ARCHITECTURE.md",
+        "IMAGE_TO_VIDEO_PROMPT.md",
+        "PHASE_B_REPORT.md"
+      ],
+      "new_documents": [
+        "PHASE_B_REPORT.md",
+        "ARCHITECTURE.md",
+        "README.md"
+      ],
+      "change_reason": "alias expansion and evidence ranking"
+    },
+    {
+      "query_id": "N3",
+      "query": "Workbenchでモデルの所在を確認する方法",
+      "query_type": "NATURAL_LANGUAGE",
+      "old_status": "GOOD",
+      "new_status": "GOOD",
+      "old_failure": null,
+      "new_failure": null,
+      "old_document_relevant": 2,
+      "old_document_irrelevant": 2,
+      "new_document_relevant": 2,
+      "new_document_irrelevant": 2,
+      "old_chunk_relevant": 1,
+      "old_chunk_irrelevant": 5,
+      "new_chunk_relevant": 1,
+      "new_chunk_irrelevant": 5,
+      "old_first_relevant_rank": 3,
+      "new_first_relevant_rank": 3,
+      "old_documents": [
+        "ARCHITECTURE.md",
+        "README.md",
+        "IMAGE_TO_VIDEO_PROMPT.md",
+        "CHAT_ARCHIVE_RAG.md"
+      ],
+      "new_documents": [
+        "ARCHITECTURE.md",
+        "README.md",
+        "IMAGE_TO_VIDEO_PROMPT.md",
+        "CHAT_ARCHIVE_RAG.md"
+      ],
+      "change_reason": "existing retrieval preserved; chunk labels measured"
+    },
+    {
+      "query_id": "N4",
+      "query": "画像から動画用のプロンプトを作る手順",
+      "query_type": "NATURAL_LANGUAGE",
+      "old_status": "FAIL",
+      "new_status": "WEAK",
+      "old_failure": "SEMANTIC_GAP",
+      "new_failure": "LOW_PRECISION",
+      "old_document_relevant": 0,
+      "old_document_irrelevant": 3,
+      "new_document_relevant": 1,
+      "new_document_irrelevant": 2,
+      "old_chunk_relevant": 0,
+      "old_chunk_irrelevant": 4,
+      "new_chunk_relevant": 1,
+      "new_chunk_irrelevant": 5,
+      "old_first_relevant_rank": null,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "PROMPT_DIALECTS.md",
+        "ARCHITECTURE.md",
+        "QUALITY_GATE.md"
+      ],
+      "new_documents": [
+        "IMAGE_TO_VIDEO_PROMPT.md",
+        "ARCHITECTURE.md",
+        "PROMPT_DIALECTS.md"
+      ],
+      "change_reason": "alias expansion and evidence ranking"
+    },
+    {
+      "query_id": "P1",
+      "query": "Prompt Dialect",
+      "query_type": "PARTIAL",
+      "old_status": "GOOD",
+      "new_status": "GOOD",
+      "old_failure": null,
+      "new_failure": null,
+      "old_document_relevant": 5,
+      "old_document_irrelevant": 2,
+      "new_document_relevant": 5,
+      "new_document_irrelevant": 2,
+      "old_chunk_relevant": 6,
+      "old_chunk_irrelevant": 0,
+      "new_chunk_relevant": 6,
+      "new_chunk_irrelevant": 0,
+      "old_first_relevant_rank": 1,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "PROMPT_DIALECTS.md",
+        "PHASE_B_REPORT.md",
+        "ARCHITECTURE.md",
+        "QUALITY_GATE.md",
+        "MULTI_CAPTION.md",
+        "IMAGE_TO_VIDEO_PROMPT.md",
+        "README.md"
+      ],
+      "new_documents": [
+        "PROMPT_DIALECTS.md",
+        "PHASE_B_REPORT.md",
+        "ARCHITECTURE.md",
+        "QUALITY_GATE.md",
+        "MULTI_CAPTION.md",
+        "IMAGE_TO_VIDEO_PROMPT.md",
+        "README.md"
+      ],
+      "change_reason": "unchanged search path; chunk labels re-evaluated"
+    },
+    {
+      "query_id": "P2",
+      "query": "透過PNG",
+      "query_type": "PARTIAL",
+      "old_status": "WEAK",
+      "new_status": "GOOD",
+      "old_failure": "LOW_RECALL",
+      "new_failure": null,
+      "old_document_relevant": 1,
+      "old_document_irrelevant": 0,
+      "new_document_relevant": 2,
+      "new_document_irrelevant": 1,
+      "old_chunk_relevant": 1,
+      "old_chunk_irrelevant": 0,
+      "new_chunk_relevant": 5,
+      "new_chunk_irrelevant": 1,
+      "old_first_relevant_rank": 1,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "PHASE_B_REPORT.md"
+      ],
+      "new_documents": [
+        "PHASE_B_REPORT.md",
+        "ARCHITECTURE.md",
+        "README.md"
+      ],
+      "change_reason": "alias expansion and evidence ranking"
+    },
+    {
+      "query_id": "P3",
+      "query": "Retry Conditions",
+      "query_type": "PARTIAL",
+      "old_status": "GOOD",
+      "new_status": "GOOD",
+      "old_failure": null,
+      "new_failure": null,
+      "old_document_relevant": 1,
+      "old_document_irrelevant": 1,
+      "new_document_relevant": 1,
+      "new_document_irrelevant": 1,
+      "old_chunk_relevant": 2,
+      "old_chunk_irrelevant": 1,
+      "new_chunk_relevant": 2,
+      "new_chunk_irrelevant": 1,
+      "old_first_relevant_rank": 1,
+      "new_first_relevant_rank": 1,
+      "old_documents": [
+        "QUALITY_GATE.md",
+        "PHASE_B_REPORT.md"
+      ],
+      "new_documents": [
+        "QUALITY_GATE.md",
+        "PHASE_B_REPORT.md"
+      ],
+      "change_reason": "unchanged search path; chunk labels re-evaluated"
+    }
+  ]
+}

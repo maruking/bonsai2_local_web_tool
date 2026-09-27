@@ -11,11 +11,23 @@ sys.path.insert(0, str(PROJECT / "webui"))
 
 from backend.repositories.chat import ChatRepository
 from backend.services.database import DatabaseFactory
-from features.chat_archive_rag.evaluation import build_run, save_run
+from features.chat_archive_rag.evaluation import build_run, chunk_relevant, save_run
+from features.chat_archive_rag.lexical import variants
 from features.chat_archive_rag.service import KnowledgeService
 
 
 class B12EvaluationTests(unittest.TestCase):
+    def test_aliases_and_chunk_labels_are_deterministic(self):
+        query = "画像から動画用のプロンプトを作る手順"
+        self.assertEqual(variants(query), variants(query))
+        self.assertIn("Image to Video Prompt", variants(query))
+        self.assertIn("ユーザー指示により保留", variants("Workflow Analyzer 保留 理由"))
+        self.assertFalse(chunk_relevant("H2", True, "Phase B-2", "Workflow Analyzer was held"))
+        self.assertTrue(chunk_relevant("H2", True, "Phase B-9", "Backend Compare was partial"))
+        self.assertFalse(chunk_relevant("H2", False, "Phase B-9", "Backend Compare was partial"))
+        self.assertFalse(chunk_relevant("N4", True, "Image → Video Prompt / Architecture", "Motion Plan and Prompt modules"))
+        self.assertTrue(chunk_relevant("N4", True, "Image → Video Prompt", "1. PNGを選ぶ。Generate Prompt · CPUを押す"))
+
     def test_real_search_results_are_saved_without_promoting_knowledge(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -43,8 +55,13 @@ class B12EvaluationTests(unittest.TestCase):
                 self.assertEqual(con.execute("SELECT count(*) FROM rag_result_compressions").fetchone()[0], 1)
                 self.assertGreater(con.execute("SELECT count(*) FROM rag_execution_traces").fetchone()[0], 10)
                 self.assertEqual({r[0] for r in con.execute("SELECT status FROM rag_knowledge_candidates")}, {"REVIEW_REQUIRED"})
+                saved = con.execute("SELECT relevant,notes FROM rag_evaluation_results LIMIT 1").fetchone()
+                self.assertEqual(bool(saved[0]), json.loads(saved[1])["chunk_relevant"])
+                self.assertIn("document_relevant", json.loads(saved[1]))
                 self.assertEqual(con.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             self.assertEqual(run["metrics"]["query_count"], 10)
+            self.assertEqual(run["metrics"]["source_coverage_fail_count"], 2)
+            self.assertEqual(run["metrics"]["retrieval_fail_count"], 0)
             self.assertEqual(run["status"], "VERIFY")
             self.assertEqual(len(list(archive.glob("*.md"))), 10)
 

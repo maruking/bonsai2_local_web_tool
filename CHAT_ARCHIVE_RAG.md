@@ -53,4 +53,6 @@ Stage 6時点では実Archive品質は未評価だった。B-12で選定Markdown
 
 `C:\Users\maruk\Documents\ai_doc`の10件を増分索引化し、14 Queryを評価した。正解資料がある12件の文書単位推定Recallは0.7727、推定Precisionは0.5152。Exact 3件はGOOD、Partial 2件GOOD・1件WEAK、自然文は1件GOOD・2件WEAK・1件FAIL、Historicalは1件GOOD・1件FAIL。Cross Project 2件は原資料がないためSOURCE_MISSING。自然文の候補抽出はAsk ArchiveのBonsai起動前のCPU処理を使用し、回答生成は実行していない。詳細、Query別順位・出典、指標の限界は[RAG_EVALUATION_B12.md](RAG_EVALUATION_B12.md)。
 
+B-12改善Run `a766caa805d241f9a7c79857531b3b95` は同じ10原本・14 Queryで文書Recall 1.0000、Precision 0.6286、Top-6 Chunk Precision 0.5385。Exact 3件・Partial 3件はGOOD、Natural 2件GOOD/2件WEAK、Historical 2件GOOD。N4とH1の根拠資料を取得したが、N1/N4のPrecision、N3/H1のChunk Precisionは弱く、判定はVERIFY継続。C1/C2は資料不足2件として検索品質失敗0件と分離した。正規化は既知Feature名の小さなAlias辞書とFTS5/substringの決定論的併合で、Bonsai・Vector・Embeddingを使わない。Chunk判定は文書判定とは別の明示的な根拠語群であり、人手判定の代替ではない。詳細は[改善評価報告](RAG_EVALUATION_B12.md)。
+
 評価結果・Trace・圧縮・候補は共有SQLiteへ保存。候補は`REVIEW_REQUIRED`だけで、正式Knowledgeではない。Vector/Embeddingなし。再実行は共有DBの追加migration `chat_archive_rag/002.sql` を適用後、`scripts/evaluate_rag_b12.py`を実行する。原本Markdownを変更しない。
