@@ -45,6 +45,12 @@ Refreshは内容をhashし、同一hash/status/collectionなら再分割しな�
 
 VectorProvider Protocolのみ用意。Vector、Hybrid、品質/速度/VRAM比較は未実施。新package/model/vector DBなし。PC全体にembeddingが存在しないという断定ではない。
 
-実Archive品質、大規模性能、類義語・表記ゆれ、日本語自然文の意味検索は未評価。返却件数はboundedだがsubstring scanやChat集約コストは件数に比例する。Source/Chunkの旧版全文は保存せず、過去回答のcitation snapshotを保持する。自動cleanupなし。
+Stage 6時点では実Archive品質は未評価だった。B-12で選定Markdown 10件を実測したが、大規模性能、類義語・表記ゆれ全般、日本語自然文の意味検索品質の保証はまだない。返却件数はboundedだがsubstring scanやChat集約コストは件数に比例する。Source/Chunkの旧版全文は保存せず、過去回答のcitation snapshotを保持する。自動cleanupなし。
 
 検証・互換性・DB rollbackは[Stage 6報告](ARCHITECTURE_MIGRATION_STAGE_6.md)を参照。
+
+## B-12 実データ評価
+
+`C:\Users\maruk\Documents\ai_doc`の10件を増分索引化し、14 Queryを評価した。正解資料がある12件の文書単位推定Recallは0.7727、推定Precisionは0.5152。Exact 3件はGOOD、Partial 2件GOOD・1件WEAK、自然文は1件GOOD・2件WEAK・1件FAIL、Historicalは1件GOOD・1件FAIL。Cross Project 2件は原資料がないためSOURCE_MISSING。自然文の候補抽出はAsk ArchiveのBonsai起動前のCPU処理を使用し、回答生成は実行していない。詳細、Query別順位・出典、指標の限界は[RAG_EVALUATION_B12.md](RAG_EVALUATION_B12.md)。
+
+評価結果・Trace・圧縮・候補は共有SQLiteへ保存。候補は`REVIEW_REQUIRED`だけで、正式Knowledgeではない。Vector/Embeddingなし。再実行は共有DBの追加migration `chat_archive_rag/002.sql` を適用後、`scripts/evaluate_rag_b12.py`を実行する。原本Markdownを変更しない。

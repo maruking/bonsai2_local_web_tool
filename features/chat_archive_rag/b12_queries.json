@@ -1,0 +1,16 @@
+[
+  {"id":"E1","type":"EXACT","query":"maru.prompt.intent","expected_documents":["PROMPT_DIALECTS.md","PHASE_B_REPORT.md"],"notes":"Exact schema identifier in usage and formal report"},
+  {"id":"E2","type":"EXACT","query":"character_clothing_states","expected_documents":["CHARACTER_MANAGER.md","ARCHITECTURE.md"],"notes":"Character clothing state table in usage and architecture"},
+  {"id":"E3","type":"EXACT","query":"Laplacian","expected_documents":["GENERATION_QA.md"],"notes":"Technical QA metric"},
+  {"id":"P1","type":"PARTIAL","query":"Prompt Dialect","expected_documents":["PROMPT_DIALECTS.md","PHASE_B_REPORT.md","ARCHITECTURE.md","MULTI_CAPTION.md","README.md"],"notes":"Broad feature fragment; all five documents directly discuss the converter"},
+  {"id":"P2","type":"PARTIAL","query":"透過PNG","expected_documents":["README.md","PHASE_B_REPORT.md"],"notes":"Background removal output phrase"},
+  {"id":"P3","type":"PARTIAL","query":"Retry Conditions","expected_documents":["QUALITY_GATE.md"],"notes":"Quality Gate subsection"},
+  {"id":"N1","type":"NATURAL_LANGUAGE","query":"Characterの髪色を固定する仕組み","expected_documents":["CHARACTER_MANAGER.md"],"notes":"LOCK attribute explanation"},
+  {"id":"N2","type":"NATURAL_LANGUAGE","query":"背景を透過してCharacter Referenceとして使う方法","expected_documents":["README.md","PHASE_B_REPORT.md"],"notes":"Background removal and Character relation"},
+  {"id":"N3","type":"NATURAL_LANGUAGE","query":"Workbenchでモデルの所在を確認する方法","expected_documents":["README.md","ARCHITECTURE.md"],"notes":"Model Registry location guidance"},
+  {"id":"N4","type":"NATURAL_LANGUAGE","query":"画像から動画用のプロンプトを作る手順","expected_documents":["IMAGE_TO_VIDEO_PROMPT.md"],"notes":"Image-to-video prompt instructions"},
+  {"id":"H1","type":"HISTORICAL","query":"Workflow Analyzer 保留 理由","expected_documents":["PHASE_B_REPORT.md","ARCHITECTURE.md"],"notes":"B-2 historical decision"},
+  {"id":"H2","type":"HISTORICAL","query":"B-9 部分成功 理由","expected_documents":["PHASE_B_REPORT.md"],"notes":"B-9 report limitation"},
+  {"id":"C1","type":"CROSS_PROJECT","query":"Codex Step Tracker status schema","expected_documents":[],"notes":"No Codex project source in initial ai_doc; measures coverage gap"},
+  {"id":"C2","type":"CROSS_PROJECT","query":"Chappy Shared Knowledge Google Drive 同期","expected_documents":[],"notes":"No Chappy project source in initial ai_doc; measures coverage gap"}
+]

@@ -493,3 +493,24 @@ Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引�
 |46|Local commit hash|最終回答に記載（pushなし）|
 
 テストA〜T: A–D=画像4Dialect、E–G=LOCK/VARIABLE/競合、H–J=tag/自然文/Negative-Avoid、K–N=保存済みClothing/Color/Composition/Gate、O=VIDEO Plan、P=Bonsai OFF、Q=新規Prompt metadata、R=比較、S=B-10 Prompt metadata、T=関連回帰。実モデル/Workflowのscan・hashは行わない。
+
+# Phase B-12 — RAG Real Data Evaluation (2026-09-27)
+
+最小のStep Result / Execution Trace / Result Compression / Knowledge Candidate契約を[B12_KNOWLEDGE_CONTRACT.md](B12_KNOWLEDGE_CONTRACT.md)へ確定し、HOLDを解除して実データ評価を実施。正式Run `2a3657ac1dd74e2497ea19bb7c9dea65` は`VERIFY`。初期2 Runは評価方法と正解文書の調整記録であり、今回の正式指標に含めない。
+
+|項目|結果|
+|---|---|
+|Dataset / Query|`ai_doc` Markdown 10件、14 Query。正解資料が存在する12件を指標計算|
+|Exact / Partial|Exact 3 GOOD。Partial 2 GOOD、1 WEAK|
+|Natural / Historical|Natural 1 GOOD、2 WEAK、1 FAIL。Historical 1 GOOD、1 FAIL|
+|Cross Project|2件ともSOURCE_MISSING。初期DatasetにCodex/Chappy資料なし|
+|推定Recall / Precision|文書単位17/22 = 0.7727、17/33 = 0.5152。Chunk単位の人手判定ではない|
+|Failed Query / Semantic Gap|FAIL 4件（うちSOURCE_MISSING 2）、WEAK 3件。自然文のSEMANTIC_GAP 2件|
+|Vector Decision|`VECTOR_RECOMMENDED_LATER`。今回の導入・モデル取得は0。Lexical改善と資料拡充を先に検討|
+|保存|共有SQLiteにRun 1、Query 14、検索結果、主要Action Trace、Compression 1、Candidate 3を保存。Markdown詳細は[RAG_EVALUATION_B12.md](RAG_EVALUATION_B12.md)|
+|Candidate|3件。DECISION / KNOWN_LIMITATION / CONSTRAINT。全件`REVIEW_REQUIRED`|
+|保全|Raw Source変更0、Accepted Shared Knowledge書込0、Google Drive同期0、Vector/Embedding 0|
+|検証|B-12隔離DB試験1件とStage 6 RAG回帰12件成功。共有DBの追加migrationに事前backupあり|
+|Backup|`C:\Users\maruk\Models\Bonsai-demo\backups\migration-20260927-172539-0.db`。旧業務44 tableの全行比較で差分0、DB integrity ok、FK違反0|
+
+実際の検索順位・method・引用Chunk・失敗型、圧縮内容、候補の出典は[評価報告](RAG_EVALUATION_B12.md)。次はQuery正規化や日本語の分かち方を見直し、必要な別Project資料だけを別途キュレーションした上で再評価する。Step Tracker UIやShared Knowledge本体には着手しない。

@@ -1,6 +1,6 @@
 # MARU Local AI Workbench — Architecture
 
-更新日: 2026-09-25。**Architecture Migration Stage 0〜6、Phase A-3 Workflow Library、Phase A-4 Model Registry、Phase B-1 Multi Caption、Phase B-2 Workflow Analyzer、Phase B-3 Generation QAを実装。B-2は保留・既存実装保持。実Archive資料でのRAG品質評価とVector導入は未実施。**
+更新日: 2026-09-27。**Architecture Migration Stage 0〜6とPhase A/Bの各Featureを実装。B-2 Workflow Analyzerは保留・既存実装保持。B-12で実Markdown 10件のRAG検索を評価し、Vector導入は未実施。**
 
 ## 技術構成
 
@@ -227,3 +227,9 @@ Image Tools ownerの公開 `background_public` を通じて既存モデルregist
 23番目のFeature `features/prompt_dialects` を02 IMAGE / VIDEOへ登録。Common Intent v1はsource付きBlock、LOCK、relations、VIDEO timelineを保存する。Dialect Registryは画像5種をMulti Caption公開契約、動画4種をA-2既存Presetから構築する。画像/動画を混ぜず、CPUの決定論的変換・Negative/Avoid分離・LOCK conflict解決・編集後保存・複数Dialect比較を提供する。各Feature ownerの保存済みデータを公開契約から読むだけで、既存のPrompt/Character/Caption/QA等を更新しない。
 
 追加schema `prompt_dialect_conversions` に元Intent・版・編集後のPrompt・関連を履歴保存。Prompt Libraryへは公開Serviceで新規recordを作り、`metadata.source_intent`を保持するためB-10の既存Prompt metadata Exportで参照可能。Bonsai/VRAM/再解析・model scan/hashなし。詳細は[PROMPT_DIALECTS.md](PROMPT_DIALECTS.md)。
+
+# Phase B-12 — RAG Real Data Evaluation (2026-09-27)
+
+[B-12最小契約](B12_KNOWLEDGE_CONTRACT.md)にStep Result、Execution Trace、Result Compression、Knowledge Candidateの保存形式を定義。Chat Archive RAG所有の追加migration `002.sql` は評価Run・Query・検索結果・Trace・圧縮・審査待ち候補を共有SQLiteへ保存し、既存RAGのSource/Chunk/FTS schemaを変更しない。`scripts/evaluate_rag_b12.py` は既存の増分Index、Search OnlyのFTS5/substring検索、Ask ArchiveのBonsai起動前の候補抽出をCPUで実行する。評価対象は`ai_doc`のMarkdown 10件だけで、Internal Chatは索引に残すが評価Filterから除外する。
+
+Step Resultは`VERIFY`。14 Queryのうち正解資料が存在する12件について文書単位の推定Recall 17/22、推定Precision 17/33。自然文の取りこぼし2件、Historyの取りこぼし1件、Cross Project資料なし2件を記録。Vectorは今回追加せず、後日の検討候補とした。候補3件はすべて`REVIEW_REQUIRED`で、Accepted Shared Knowledgeへの書込みはない。根拠・制限は[評価報告](RAG_EVALUATION_B12.md)を参照。
