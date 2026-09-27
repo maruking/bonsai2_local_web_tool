@@ -383,3 +383,113 @@ Library詳細表示時の既存auto-refreshによる新規Workflow3件の索引�
 |45|Local commit hash|最終回答に記載（pushなし）|
 
 テストA〜R: A=1 Asset JSON、B/C/D=5 Asset JSONL/TXT/CSV、E/F/G=Training policy一時fixture＋実Reference Dry Run、H/I/J=公開snapshot一時fixture＋実QA画像、K/L=同名処理・Dry Run、M/N=partial/cancel一時fixture、O/P/Q=Bonsai OFF/Lease 0/再解析・scan・hash 0、R=関連回帰。実出力はWorkbench管理下の専用Export folderのみ。開始backup比で既存52 tableの行欠落・変更0。追加はschema_migrations 2、Job/Eventの実行履歴、`metadata_exports` tableのみ。
+
+# Phase B-11 — Prompt Dialect Converter Advanced (2026-09-27)
+
+判定 **成功**。02 IMAGE / VIDEOにPrompt Dialect Converterを追加。画像5形式と既存A-2動画4Presetをsource付きCommon IntentからCPUで変換する。LOCK競合を解決するまで出力しない。操作・制約は[PROMPT_DIALECTS.md](PROMPT_DIALECTS.md)。
+
+|#|報告項目|結果|
+|---|---|---|
+|1|B-11判定|成功。独立Feature、CPU変換、履歴、Prompt新規保存を実装|
+|2|Common Intent|`maru.prompt.intent` v1、media/blocks/timeline/relations/source_type|
+|3|Image / Video separation|Registry・対象選択・server側で区別し混在拒否|
+|4|PONY|既存公開dialectを再利用。comma tag、Negative|
+|5|SDXL|既存公開dialectを再利用。tag＋短い句、Negative|
+|6|FLUX|自然文、Avoid|
+|7|KREA2|自然文と保存済み編集指示、Avoid|
+|8|GENERIC|モデル非依存の自然文|
+|9|MINIMAX_H3|A-2既存H3テンプレート、motion/timeline/audio intent|
+|10|WAN|A-2既存Wanテンプレート、Negative対応|
+|11|LTX|A-2既存LTXテンプレート、連続shot|
+|12|SEEDANCE|A-2既存保守的テンプレート。専用構文未検証|
+|13|GROK_IMAGINE|既存Presetなし。NOT_CONFIGURED|
+|14|Dialect Registry|画像はMulti Caption公開契約、動画はA-2 config、version付き|
+|15|Prompt Blocks|SUBJECT〜AUDIO、source/key/LOCK/任意relation|
+|16|Source Preservation|元Intentに全Blockと由来を保持。出力時のみ重複整理|
+|17|Priority|User/LOCK/Character saved/Feature suggestion/AI inference。ただしLOCK競合を保留|
+|18|Character LOCK|同じkeyへのUser変更をCONFLICTとして停止|
+|19|Conflict detection|LOCK valueとUser valueを明示表示|
+|20|Conflict resolution|Keep LOCK / explicit override / remove conflicting block。Profile変更なし|
+|21|Clothing relation|保存済みitemの色/素材/模様/装飾/conditionをBlockへ|
+|22|Color relation|保存済みRecipe instruction/avoid。BLOCKED_LOCKは拒否|
+|23|Composition relation|保存済みIntent/ratio/shot/framingをCompositionへ|
+|24|QA / Gate relation|保存済みQA IssueとGate negative/avoid/retryを参照。再計算なし|
+|25|Multi Caption relation|保存済みnormalized intermediateだけ。raw engine output直接変換なし|
+|26|Image→Video relation|A-2の保存Plan、motion、timeline、既存Presetを再利用|
+|27|Prompt Library save|編集後文面を新規record。既存record上書きなし|
+|28|Dialect version|ConversionとPrompt metadataへID/version保存|
+|29|Model Registry relation|cached location snapshot。scan/hashなし|
+|30|Auto suggestion|既知familyのみ、未知はGENERIC。User選択可|
+|31|Compare|同Intentの同media最大5形式を並べる|
+|32|Search / History|Dialect/Character/Model/Prompt/Tags/Notesを限定SQL検索。Global Search登録|
+|33|Metadata Export relation|Prompt metadataのsource_intent/dialect/versionをB-10の既存契約で取得|
+|34|Bonsai OFF|Structured変換・比較・保存可能|
+|35|Bonsai calls|0。自由文は逐語保持、意味解析なし|
+|36|Runtime / VRAM|0。GPU Leaseなし|
+|37|Re-analysis|0。Caption/QA/Gate/Clothing/Color/Cropを再実行しない|
+|38|Batch AI conversion|0|
+|39|Large scan/hash|0。Model/Workflow原本を開かない|
+|40|New package/model|0|
+|41|Existing data preservation|開始前53 tableの行欠落・変更0。追加はmigration ledger 1行と新tableのみ。DB integrity ok、FK違反0|
+|42|Existing Feature regression|関連Python 143件、Node 9件成功。実画面Bonsai OFFで4画像Dialect比較|
+|43|Known Issues|自由文の意味解析なし。Seedance専用構文・Grok未構成。保存済みIDの手入力が必要|
+|44|B-12 RAG実データ評価開始可能か|構成上は可能。B-12へ今回は着手しない|
+|45|Backup / rollback|`phase-b-11-20260927`。追加schemaを残すコードrevertが通常手順|
+|46|Local commit hash|最終回答に記載（pushなし）|
+
+テストA〜T: A–D=画像4Dialect、E–G=LOCK/VARIABLE/競合、H–J=tag/自然文/Negative-Avoid、K–N=保存済みClothing/Color/Composition/Gate、O=VIDEO Plan、P=Bonsai OFF、Q=新規Prompt metadata、R=比較、S=B-10 Prompt metadata、T=関連回帰。実モデル/Workflowのscan・hashは行わない。
+
+# Phase B-11 — Prompt Dialect Converter Advanced (2026-09-27)
+
+判定 **成功**。02 IMAGE / VIDEOにPrompt Dialect Converterを追加。画像5形式と既存A-2動画4Presetをsource付きCommon IntentからCPUで変換する。LOCK競合を解決するまで出力しない。操作・制約は[PROMPT_DIALECTS.md](PROMPT_DIALECTS.md)。
+
+|#|報告項目|結果|
+|---|---|---|
+|1|B-11判定|成功。独立Feature、CPU変換、履歴、Prompt新規保存を実装|
+|2|Common Intent|`maru.prompt.intent` v1、media/blocks/timeline/relations/source_type|
+|3|Image / Video separation|Registry・対象選択・server側で区別し混在拒否|
+|4|PONY|既存公開dialectを再利用。comma tag、Negative|
+|5|SDXL|既存公開dialectを再利用。tag＋短い句、Negative|
+|6|FLUX|自然文、Avoid|
+|7|KREA2|自然文と保存済み編集指示、Avoid|
+|8|GENERIC|モデル非依存の自然文|
+|9|MINIMAX_H3|A-2既存H3テンプレート、motion/timeline/audio intent|
+|10|WAN|A-2既存Wanテンプレート、Negative対応|
+|11|LTX|A-2既存LTXテンプレート、連続shot|
+|12|SEEDANCE|A-2既存保守的テンプレート。専用構文未検証|
+|13|GROK_IMAGINE|既存Presetなし。NOT_CONFIGURED|
+|14|Dialect Registry|画像はMulti Caption公開契約、動画はA-2 config、version付き|
+|15|Prompt Blocks|SUBJECT〜AUDIO、source/key/LOCK/任意relation|
+|16|Source Preservation|元Intentに全Blockと由来を保持。出力時のみ重複整理|
+|17|Priority|User/LOCK/Character saved/Feature suggestion/AI inference。ただしLOCK競合を保留|
+|18|Character LOCK|同じkeyへのUser変更をCONFLICTとして停止|
+|19|Conflict detection|LOCK valueとUser valueを明示表示|
+|20|Conflict resolution|Keep LOCK / explicit override / remove conflicting block。Profile変更なし|
+|21|Clothing relation|保存済みitemの色/素材/模様/装飾/conditionをBlockへ|
+|22|Color relation|保存済みRecipe instruction/avoid。BLOCKED_LOCKは拒否|
+|23|Composition relation|保存済みIntent/ratio/shot/framingをCompositionへ|
+|24|QA / Gate relation|保存済みQA IssueとGate negative/avoid/retryを参照。再計算なし|
+|25|Multi Caption relation|保存済みnormalized intermediateだけ。raw engine output直接変換なし|
+|26|Image→Video relation|A-2の保存Plan、motion、timeline、既存Presetを再利用|
+|27|Prompt Library save|編集後文面を新規record。既存record上書きなし|
+|28|Dialect version|ConversionとPrompt metadataへID/version保存|
+|29|Model Registry relation|cached location snapshot。scan/hashなし|
+|30|Auto suggestion|既知familyのみ、未知はGENERIC。User選択可|
+|31|Compare|同Intentの同media最大5形式を並べる|
+|32|Search / History|Dialect/Character/Model/Prompt/Tags/Notesを限定SQL検索。Global Search登録|
+|33|Metadata Export relation|Prompt metadataのsource_intent/dialect/versionをB-10の既存契約で取得|
+|34|Bonsai OFF|Structured変換・比較・保存可能|
+|35|Bonsai calls|0。自由文は逐語保持、意味解析なし|
+|36|Runtime / VRAM|0。GPU Leaseなし|
+|37|Re-analysis|0。Caption/QA/Gate/Clothing/Color/Cropを再実行しない|
+|38|Batch AI conversion|0|
+|39|Large scan/hash|0。Model/Workflow原本を開かない|
+|40|New package/model|0|
+|41|Existing data preservation|既存Prompt/Character/Feature recordへの更新なし。新規Conversion/任意の新規Promptのみ|
+|42|Existing Feature regression|関連Python 96件成功。最終確認後に更新|
+|43|Known Issues|自由文の意味解析なし。Seedance専用構文・Grok未構成。保存済みIDの手入力が必要|
+|44|B-12 RAG実データ評価開始可能か|構成上は可能。B-12へ今回は着手しない|
+|45|Backup / rollback|`phase-b-11-20260927`。追加schemaを残すコードrevertが通常手順|
+|46|Local commit hash|最終回答に記載（pushなし）|
+
+テストA〜T: A–D=画像4Dialect、E–G=LOCK/VARIABLE/競合、H–J=tag/自然文/Negative-Avoid、K–N=保存済みClothing/Color/Composition/Gate、O=VIDEO Plan、P=Bonsai OFF、Q=新規Prompt metadata、R=比較、S=B-10 Prompt metadata、T=関連回帰。実モデル/Workflowのscan・hashは行わない。

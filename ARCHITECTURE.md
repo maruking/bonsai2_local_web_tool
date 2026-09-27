@@ -221,3 +221,9 @@ Image Tools ownerの公開 `background_public` を通じて既存モデルregist
 22番目のFeature `features/metadata_export` を03 LIBRARYへ追加。Selection/PreviewとI/O Jobを分離し、共通Asset Service・各Feature ownerの読取り専用`export_public`契約から保存済みsnapshotだけを集める。Promptは既存公開Serviceを使用。各ownerのRepositoryへB-10から直接SQLしない。検索は共有Asset Serviceのbounded DB queryとFeature Search Providerを利用し、全ディレクトリ走査なし。
 
 `metadata_exports`に選択・option・Job・状態・出力先・件数・警告を保存し、追加revision002で検索文字列を加える。専用`exports/metadata/<日付>-<ID>`だけへ新規ファイルを排他作成し、JSON/JSONL/TXT/CSVと常時snapshot/全体manifestを出す。Preview/Dry Runは読み取りだけ。学習用PresetではCharacter ReferenceのInclude LoRA・Synthetic opt-in・REJECTを公開契約で照合。Bonsai/Vision/GPU Lease、再解析、Model/Workflow scan・hash、原データ更新は0。仕様と復元は[METADATA_EXPORT.md](METADATA_EXPORT.md)。
+
+# Phase B-11 — Prompt Dialect Converter Advanced (2026-09-27)
+
+23番目のFeature `features/prompt_dialects` を02 IMAGE / VIDEOへ登録。Common Intent v1はsource付きBlock、LOCK、relations、VIDEO timelineを保存する。Dialect Registryは画像5種をMulti Caption公開契約、動画4種をA-2既存Presetから構築する。画像/動画を混ぜず、CPUの決定論的変換・Negative/Avoid分離・LOCK conflict解決・編集後保存・複数Dialect比較を提供する。各Feature ownerの保存済みデータを公開契約から読むだけで、既存のPrompt/Character/Caption/QA等を更新しない。
+
+追加schema `prompt_dialect_conversions` に元Intent・版・編集後のPrompt・関連を履歴保存。Prompt Libraryへは公開Serviceで新規recordを作り、`metadata.source_intent`を保持するためB-10の既存Prompt metadata Exportで参照可能。Bonsai/VRAM/再解析・model scan/hashなし。詳細は[PROMPT_DIALECTS.md](PROMPT_DIALECTS.md)。

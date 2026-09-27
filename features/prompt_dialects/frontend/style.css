@@ -1,0 +1,9 @@
+[data-feature="prompt_dialects"] section{padding:16px;margin:14px 0;border:1px solid var(--border,#394457);border-radius:10px}
+[data-feature="prompt_dialects"] label{display:inline-flex;flex-direction:column;gap:4px;margin:8px;vertical-align:top}
+[data-feature="prompt_dialects"] input,[data-feature="prompt_dialects"] textarea,[data-feature="prompt_dialects"] select{max-width:100%;min-width:180px}
+[data-feature="prompt_dialects"] textarea{width:min(700px,90vw)}
+[data-feature="prompt_dialects"] button{margin:5px}
+[data-feature="prompt_dialects"] pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:380px;overflow:auto}
+[data-feature="prompt_dialects"] article{padding:12px;border:1px solid #526075;border-radius:8px;margin:10px 0}
+[data-feature="prompt_dialects"] #pd-notice,[data-feature="prompt_dialects"] #pd-conflicts{color:var(--accent,#dcbe79)}
+[data-feature="prompt_dialects"] .pd-output{display:grid;gap:5px}

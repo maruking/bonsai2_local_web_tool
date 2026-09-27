@@ -1,0 +1,34 @@
+import {defineFeature} from '/frontend/shell/lifecycle.js';
+import {createService} from './service.js';
+
+export const {mount,unmount,canLeave,saveDraft}=defineFeature(async context=>{
+ const $=id=>context.root.querySelector('#pd-'+id),api=createService(context.api).action;
+ const el=(tag,label='')=>{const node=document.createElement(tag);node.textContent=label;return node;};
+ const notice=value=>$('notice').textContent=value;
+ const task=fn=>context.operation(fn).catch(error=>{if(error.name!=='AbortError')notice(error.message);});
+ let intent=null,outputs=[],offset=0,rows=[];const resolutions={};
+ const config=await api({action:'config'}),specs=config.dialects.filter(x=>x.status==='CONFIGURED');
+ function targets(){const media=$('media').value,root=$('targets'),available=specs.filter(x=>x.media_type===media);root.replaceChildren();const defaults=new Set(available.slice(0,media==='IMAGE'?4:1).map(x=>x.id));for(const spec of available){const label=el('label'),box=el('input');box.type='checkbox';box.value=spec.id;box.checked=defaults.has(spec.id);label.append(box,document.createTextNode(' '+spec.id+' v'+spec.version));root.append(label);}}
+ $('media').onchange=()=>{targets();intent=null;outputs=[];$('outputs').replaceChildren();};targets();
+ function request(){const mode=$('source').value,body={source_type:mode,media_type:$('media').value,source_id:$('source-id').value.trim(),text:$('text').value,model_id:$('model-id').value.trim(),workflow_id:$('workflow-id').value.trim(),clothing_id:$('clothing-id').value.trim(),color_id:$('color-id').value.trim(),composition_id:$('composition-id').value.trim(),qa_id:$('qa-id').value.trim(),quality_gate_id:$('gate-id').value.trim()};
+  if(mode==='STRUCTURED')body.intent=JSON.parse($('structured').value||'{}');
+  if(mode==='VIDEO_PLAN'&&!body.source_id)body.video_plan=JSON.parse($('structured').value||'{}');
+  return body;}
+ async function draft(){const result=await api({action:'draft',...request()});intent=result.intent;$('media').value=intent.media_type;targets();$('intent-editor').value=JSON.stringify(intent,null,2);notice(result.warnings.join(' · ')||'Intent loaded · Bonsai calls 0');return result;}
+ $('draft').onclick=()=>task(draft);
+ $('check-model').onclick=()=>task(async()=>{const value=$('model-id').value.trim();const found=await api({action:'model',id:value});$('model').textContent=found.model?found.model.filename+' · '+found.model.family+' · '+found.model.availability+' · Suggest '+found.suggested_dialect:'No model selected';});
+ async function compare(){if(!intent)await draft();intent=JSON.parse($('intent-editor').value);const selected=[...$('targets').querySelectorAll('input:checked')].map(x=>x.value);const result=await api({action:'compare',intent,targets:selected,resolutions});intent=result.intent;outputs=result.outputs;renderConflicts();renderOutputs();notice(outputs.some(x=>x.status==='CONFLICT')?'Resolve LOCK conflicts before saving':'CPU conversion complete · Bonsai calls 0');}
+ $('convert').onclick=()=>task(compare);
+ function renderConflicts(){const root=$('conflicts');root.replaceChildren();const conflicts=outputs.flatMap(x=>x.conflicts||[]),unique=new Map(conflicts.map(c=>[c.key,c]));for(const c of unique.values()){const row=el('article',`CONFLICT ${c.key}: LOCK ${c.locked.join(' / ')} · Proposed ${c.user.join(' / ')} (${(c.sources||[]).join(', ')})`),select=el('select');for(const [value,label] of [['','Choose resolution'],['KEEP_LOCK','Keep LOCK'],['EXPLICIT_OVERRIDE','Use explicit override'],['REMOVE_BLOCK','Remove conflicting block']]){const option=el('option',label);option.value=value;select.append(option);}select.value=resolutions[c.key]||'';select.onchange=()=>{if(select.value)resolutions[c.key]=select.value;else delete resolutions[c.key];};row.append(select);root.append(row);}if(unique.size){const button=el('button','Apply resolutions and compare');button.onclick=()=>task(compare);root.append(button);}}
+ const copy=value=>task(async()=>{await navigator.clipboard.writeText(value);notice('Copied');});
+ function renderOutputs(){const root=$('outputs');root.replaceChildren();for(const output of outputs){if(output.status!=='READY')continue;const card=el('article'),title=el('h4',output.dialect_id+' v'+output.dialect_version),fields={};card.className='pd-output';card.append(title);
+  for(const key of ['prompt','negative','avoid']){const label=el('label',key.toUpperCase()),area=el('textarea');area.value=output[key]||'';area.rows=key==='prompt'?7:3;fields[key]=area;label.append(area);card.append(label);const button=el('button','Copy '+key);button.onclick=()=>copy(area.value);card.append(button);}
+  const all=el('button','Copy All');all.onclick=()=>copy(['Prompt: '+fields.prompt.value,'Negative: '+fields.negative.value,'Avoid: '+fields.avoid.value].join('\n'));card.append(all);
+  const notes=el('textarea');notes.rows=2;notes.placeholder='Notes';card.append(notes);
+  const titleInput=el('input');titleInput.placeholder='New Prompt title (optional)';card.append(titleInput);
+  for(const [label,savePrompt] of [['Save Conversion',false],['Save Prompt + Conversion',true]]){const button=el('button',label);button.onclick=()=>task(async()=>{const saved=await api({action:'save',intent,dialect_id:output.dialect_id,resolutions,edited:{prompt:fields.prompt.value,negative:fields.negative.value,avoid:fields.avoid.value},model_id:$('model-id').value.trim(),title:titleInput.value,notes:notes.value,tags:[],save_prompt:savePrompt});notice('Saved new Conversion '+saved.id+(saved.prompt_id?' · new Prompt '+saved.prompt_id:''));await history();});card.append(button);}root.append(card);}}
+ async function history(){rows=await api({action:'history',query:$('query').value,limit:15,offset});const root=$('history');root.replaceChildren();for(const row of rows){const button=el('button',row.dialect_id+' · '+new Date(row.created*1000).toLocaleString()+' · '+(row.user_edited?'Edited':'Generated'));button.onclick=()=>task(async()=>{const record=await api({action:'get',id:row.id});$('detail').textContent=JSON.stringify(record,null,2);});root.append(button);} $('prev').disabled=!offset;$('next').disabled=rows.length<15;}
+ $('search').onclick=()=>task(async()=>{offset=0;await history();});$('prev').onclick=()=>task(async()=>{offset=Math.max(0,offset-15);await history();});$('next').onclick=()=>task(async()=>{offset+=15;await history();});
+ await history();if(context.recordId){const record=await api({action:'get',id:context.recordId});$('detail').textContent=JSON.stringify(record,null,2);}
+ return {snapshot:()=>({intent,resolutions,offset}),restore:async state=>{intent=state.intent||null;Object.assign(resolutions,state.resolutions||{});offset=state.offset||0;if(intent){$('media').value=intent.media_type;targets();$('intent-editor').value=JSON.stringify(intent,null,2);}await history();}};
+});

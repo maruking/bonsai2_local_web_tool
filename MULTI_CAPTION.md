@@ -1,5 +1,7 @@
 # Multi Caption — Phase B-1
 
+Phase B-11のPrompt Dialect Converterは、保存済みRunの**normalized intermediate**を公開読取契約でCommon Intentへ移します。raw engine outputを直接変換せず、既存の5形式・Negative/Avoid判定を共通Registryが再利用します。Multi Captionの既存保存・編集フローは変更しません。詳細は[PROMPT_DIALECTS.md](PROMPT_DIALECTS.md)。
+
 実装日: 2026-09-25。02 IMAGE / VIDEO → Multi Caption。
 
 ## 使い方

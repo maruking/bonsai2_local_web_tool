@@ -28,6 +28,8 @@ BiRefNetは任意モデルとして未配置。Instagramの実投稿取得成功
 
 **Metadata Export (Phase B-10)**: 03 LIBRARYから、明示選択したAssetの保存済みmetadataをJSON/JSONL/TXT/CSVへローカル出力できます。Preview/Dry Run、学習用選択保護、Job取消、履歴に対応。[使い方](METADATA_EXPORT.md)、[B-10報告](PHASE_B_REPORT.md)を参照してください。
 
+**Prompt Dialect Converter (Phase B-11)**: 02 IMAGE / VIDEOから、Source付きCommon Intentを画像・動画別DialectへCPUで変換・比較し、LOCK競合を確認して編集後のPromptを新規保存できます。[使い方](PROMPT_DIALECTS.md)、[B-11報告](PHASE_B_REPORT.md)を参照してください。
+
 ## Local Web UI とGPU共有
 
 `start_bonsai2_webui.bat` をダブルクリックすると、UIを `http://127.0.0.1:8765/` で起動しブラウザを開きます。
