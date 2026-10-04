@@ -2,7 +2,7 @@
   "storages": [
     {"code":"R4","display_name":"RTX4090 PC","path":"C:\\Users\\maruk\\AppData\\Local\\Comfy-Desktop\\ComfyUI-Shared\\models","tier":"ACTIVE","scan_method":"filesystem","metadata_only":false},
     {"code":"SB","display_name":"Surface Book 3","path":"Z:\\models","tier":"COLD","scan_method":"filesystem","metadata_only":false},
-    {"code":"GD","display_name":"Google Drive","path":"G:\\マイドライブ\\★maru_Archive\\Surface\\Models","tier":"DEEP_COLD","scan_method":"filesystem","metadata_only":true,"source_url":"https://drive.google.com/drive/u/0/folders/1QN-OO_QHmirA_T0DfelfUH85nCzPJ29x"}
+    {"code":"GD","display_name":"Google Drive","path":"G:\\マイドライブ\\★maru_Archive\\SurfaceBook3\\Models","tier":"DEEP_COLD","scan_method":"filesystem","metadata_only":true,"source_url":"https://drive.google.com/drive/u/0/folders/1QN-OO_QHmirA_T0DfelfUH85nCzPJ29x"}
   ],
   "maintenance_root":"C:\\Users\\maruk\\Documents\\ComfyUI\\tools\\model_management",
   "powershell":"powershell.exe",
