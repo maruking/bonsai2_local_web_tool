@@ -280,7 +280,7 @@ def build_run(service, dataset_root, specifications, index_summary):
                        limitations=compression["limitations"], decisions={"vector": decision},
                        knowledge_candidates=[c["candidate_id"] for c in knowledge],
                        outputs={"database_tables": ["rag_evaluation_runs", "rag_evaluation_queries", "rag_evaluation_results", "rag_execution_traces", "rag_result_compressions", "rag_knowledge_candidates"],
-                                "report": "RAG_EVALUATION_B12.md"},
+                                "report": f"results/b12_evaluation_{run_id}.md"},
                        next_step="Review C1/C2 source coverage when curated Cross Project documents become available; keep candidates REVIEW_REQUIRED")
     return dict(run_id=run_id, created_at=created, completed_at=now(), status=status, step_result=step_result,
                 queries=queries, traces=traces, metrics=metrics, vector_decision=decision,

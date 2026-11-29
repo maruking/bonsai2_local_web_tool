@@ -48,7 +48,7 @@ Overview、Models、Directory Tree、Duplicates、Archive Candidates、Maintenan
 
 ## 今回の検証状態
 
-ユーザーの利用量節約の指示で実データFullのSHA-256工程を取り消した。Quickで287 locationsを登録済み。Duplicate / Archive件数は未検証で、0表示は「該当なし」の証拠ではない。Fullは必要時に既存BATから単独実行可能で、Codexの継続待機は不要。実サーバーへの最終修正反映には次回Workbench再起動が必要。詳細な28項目報告はPHASE_A_REPORT.md。
+ユーザーの利用量節約の指示で実データFullのSHA-256工程を取り消した。Quickで287 locationsを登録済み。Duplicate / Archive件数は未検証で、0表示は「該当なし」の証拠ではない。Fullは必要時に既存BATから単独実行可能で、Codexの継続待機は不要。実サーバーへの最終修正反映には次回Workbench再起動が必要。過去の計測記録はGit履歴を参照。
 
 ## 2026-09-25: ネットワーク読み取り失敗からの再開
 

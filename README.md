@@ -2,11 +2,11 @@
 
 アプリ配置先は **W:\AI\apps\bonsai2-web** です。モデル・Runtime・共有データの場所は config/storage/locations.json で設定します。
 現在の共有GPU向け運用は、下記Web UI起動後にBonsaiを必要時だけロードする方式です。
-測定結果と用途ごとの評価は [REPORT.md](REPORT.md)、生データは `results/` にあります。
+現行のBonsai 2.5構成・検証・切り戻しは [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) にまとめています。性能測定の生データは results/bonsai25-20261129/benchmark.json にあります。
 
 ## Phase A — Character Manager v1.4
 
-Character ManagerでOriginal / Synthetic Reference、属性のLOCK / VARIABLE、Coverage、不足画像の生成準備、Consistency Method、Dataset登録数を管理できます。Vision解析だけBonsaiを起動し、Apply前に候補を確認します。Krea2等へのCharacter PromptとPrompt Library保存も実装しました。操作は[CHARACTER_MANAGER.md](CHARACTER_MANAGER.md)、構成は[ARCHITECTURE.md](ARCHITECTURE.md)、実測と制約は[PHASE_A_REPORT.md](PHASE_A_REPORT.md)を参照してください。
+Character ManagerでOriginal / Synthetic Reference、属性のLOCK / VARIABLE、Coverage、不足画像の生成準備、Consistency Method、Dataset登録数を管理できます。Vision解析だけBonsaiを起動し、Apply前に候補を確認します。Krea2等へのCharacter PromptとPrompt Library保存も実装しました。操作は[CHARACTER_MANAGER.md](CHARACTER_MANAGER.md)、構成は[ARCHITECTURE.md](ARCHITECTURE.md)を参照してください。
 
 `http://bonsai_local.net/` 用のローカル80番接続口は準備済みです。Windows hostsへの登録には管理者権限が必要で、現セッションはAccess deniedでした。管理者PowerShellから `scripts/register_bonsai_local_host.ps1` を実行するとURLが有効になります。両方のポートを127.0.0.1にbindします。
 
@@ -16,7 +16,7 @@ Prompt Studioの編集可能な最終Prompt欄から **Save to Prompt Library** 
 Model Type・採用Tags・Analysis・元画像・WD14 raw scoresを引き継ぎます。保存後は **Open in Prompt Library**。
 Instagramに画像／動画Preview、Download Selected / All、Sidecar JSONを追加。動画は再エンコードしません。
 実Instagram投稿の取得成功はURL未提供のため未検証。合成動画の再生・混在保存、実画像→Krea2→編集→保存は検証済みです。
-詳細は [REPORT.md](REPORT.md) のv1.3節を参照してください。
+現行の操作手順は [UTILITY_GUIDE.md](UTILITY_GUIDE.md) を参照してください。
 
 **Image Tools**: Real-ESRGAN 2x/4x [VRAM]、CPUのResize/Crop/PNG・JPEG・WEBP・AVIF変換、
 U2Netp背景削除、20枚Batch・ZIP、公開Instagram用Media Downloader。
@@ -24,11 +24,11 @@ U2Netp背景削除、20枚Batch・ZIP、公開Instagram用Media Downloader。
 非AI UtilityはBonsai OFFでも動作します。[利用方法とモデル詳細](UTILITY_GUIDE.md)を参照してください。
 BiRefNetは任意モデルとして未配置。Instagramの実投稿取得成功は未検証です。
 
-**Advanced Background Remove (Phase B-9)**: 02 IMAGE / VIDEOから、選択画像の特性と利用可能なbackendを確認し、既存U2Netp CPU workerで透過PNGを新規Assetに保存できます。結果のalpha/edge比較、review、Character関連、履歴検索に対応。現在は実行可能engineが1つのため複数backend比較は無効です。[操作・制約](ADVANCED_BACKGROUND_REMOVE.md)、[B-9報告](PHASE_B_REPORT.md)を参照してください。
+**Advanced Background Remove (Phase B-9)**: 02 IMAGE / VIDEOから、選択画像の特性と利用可能なbackendを確認し、既存U2Netp CPU workerで透過PNGを新規Assetに保存できます。結果のalpha/edge比較、review、Character関連、履歴検索に対応。現在は実行可能engineが1つのため複数backend比較は無効です。[操作・制約](ADVANCED_BACKGROUND_REMOVE.md)を参照してください。
 
-**Metadata Export (Phase B-10)**: 03 LIBRARYから、明示選択したAssetの保存済みmetadataをJSON/JSONL/TXT/CSVへローカル出力できます。Preview/Dry Run、学習用選択保護、Job取消、履歴に対応。[使い方](METADATA_EXPORT.md)、[B-10報告](PHASE_B_REPORT.md)を参照してください。
+**Metadata Export (Phase B-10)**: 03 LIBRARYから、明示選択したAssetの保存済みmetadataをJSON/JSONL/TXT/CSVへローカル出力できます。Preview/Dry Run、学習用選択保護、Job取消、履歴に対応。[使い方](METADATA_EXPORT.md)を参照してください。
 
-**Prompt Dialect Converter (Phase B-11)**: 02 IMAGE / VIDEOから、Source付きCommon Intentを画像・動画別DialectへCPUで変換・比較し、LOCK競合を確認して編集後のPromptを新規保存できます。[使い方](PROMPT_DIALECTS.md)、[B-11報告](PHASE_B_REPORT.md)を参照してください。
+**Prompt Dialect Converter (Phase B-11)**: 02 IMAGE / VIDEOから、Source付きCommon Intentを画像・動画別DialectへCPUで変換・比較し、LOCK競合を確認して編集後のPromptを新規保存できます。[使い方](PROMPT_DIALECTS.md)を参照してください。
 
 ## Local Web UI とGPU共有
 

@@ -2,7 +2,6 @@
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import sqlite3
 import sys
 from datetime import datetime
@@ -58,13 +57,8 @@ def main():
     report_text = markdown_report(run) + "\n" + comparison_markdown(comparison) + "\nBackup before this run: `" + str(backup) + "`.\n"
     results = PROJECT / "results"
     results.mkdir(exist_ok=True)
-    old_report = PROJECT / "RAG_EVALUATION_B12.md"
-    if old_report.is_file():
-        preserved = results / ("b12_baseline_" + baseline_run_id + ".md")
-        if not preserved.exists():
-            shutil.copy2(old_report, preserved)
     save_run(database, run)
-    report = PROJECT / "RAG_EVALUATION_B12.md"
+    report = PROJECT / run["step_result"]["outputs"]["report"]
     report.write_text(report_text, encoding="utf-8")
     comparison_path = results / ("b12_improvement_" + run["run_id"] + ".json")
     comparison_path.write_text(json.dumps(comparison, ensure_ascii=False, indent=2), encoding="utf-8")

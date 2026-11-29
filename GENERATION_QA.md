@@ -84,6 +84,6 @@ Vision実機試験は未実施。ComfyUI等が既存GPU保護の対象であり�
 
 開始前commit: 3c31504。
 Backup: C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-3-20260925-230645
-DB snapshot、config、ARCHITECTURE.md、PHASE_B_REPORT.mdを保存済み。
+DBスナップショットと設定を保存済み。
 
 機能停止はconfig/features.jsonでgeneration_qaを無効にしてWorkbench再起動。完全rollbackでは現時点のDB/config/追加成果物を先にbackupし、コードを開始前版へ戻す。追加tableを残せば旧データを保持して機能だけ外せる。開始前DBへの復元は開始後のQA/他更新を失うため、必要データを退避してWorkbench停止中に行う。元画像・Character Reference・Prompt・Workflow・Modelの復元や削除は不要。

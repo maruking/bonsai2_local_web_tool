@@ -121,12 +121,13 @@ lines += [f'初回39リクエストのworking setピーク {f(maximum(initial["t
           '| D. 常駐Local AI Server | 単一ユーザーのPoC基盤として適する | loopback API・再起動・GPU offload・8K〜64K動作・cache上限を検証。長期soak、認証付き多ユーザー運用、同時負荷は別途必要。 |', '',
           '## Visionと生データ', '',
           'Vision未実施。maru配置待ち: `Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf`（629,246,976 bytes）。手順はREADME。', '',
-          f'- 最終品質: [{quality["_file"]}](results/{quality["_file"]}) / [CSV](results/{Path(quality["_file"]).with_suffix(".csv")})。',
+          f'- 最終品質: [{quality["_file"]}]({quality["_file"]}) / [CSV]({Path(quality["_file"]).with_suffix(".csv")})。',
           '- 各JSONには完全なrequest/response/usage/timings/SSEとRAM/VRAMサンプルを保存。CSVは主要計測値。',
           '- `results/context-summary.csv`: 最終context比較。`results/tuning-*.json`: エンジン比較。',
           '- `results/server-state.json`: 現在の8K起動情報。`logs/*-startup.json`: 過去の起動時間とcommand。',
           '- `sources/`: 取得した公式資料とruntime release manifest。', '']
-(project / 'REPORT.md').write_text('\n'.join(lines), encoding='utf-8')
+report = results / 'bonsai2_poc_benchmark.md'
+report.write_text('\n'.join(lines), encoding='utf-8')
 with (results / 'context-summary.csv').open('w', encoding='utf-8-sig', newline='') as stream:
     writer = csv.DictWriter(stream, list(context_csv[0]))
     writer.writeheader()
@@ -136,4 +137,4 @@ tower['stream'] = False
 tower.pop('stream_options', None)
 (project / 'config/tower-request.json').write_text(json.dumps(tower, ensure_ascii=False, indent=2), encoding='utf-8')
 (project / 'config/tower-schema.json').write_text(json.dumps(schema(True), ensure_ascii=False, indent=2), encoding='utf-8')
-print(project / 'REPORT.md')
+print(report)

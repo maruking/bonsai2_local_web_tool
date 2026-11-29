@@ -57,4 +57,4 @@ Templateの置換項目: `subject`, `pose`, `appearance`, `source_face`, `scene`
 
 `.venv/Scripts/python.exe tests/test_video_prompt.py`：6ケース。Visionの構造化応答と失敗、衣服・髪・背景の存在条件、Seedance 5秒 + Dolly In、H3 / Wan dialect、Suggested ON/OFF、Timeline不正値、LOCKの優先、編集済み保存、原本一致、OFFでの再編集、元Jobなしの再保存、JSON追加によるTarget拡張、Image Studio共通保存を検証。
 
-既存`tests/test_character_manager.py`、`tests/test_v13.py`も通過。実Visionの結果と実UIの検証記録は`PHASE_A_REPORT.md`を参照。
+既存`tests/test_character_manager.py`、`tests/test_v13.py`も通過。過去の実Vision・UI検証記録はGit履歴を参照。

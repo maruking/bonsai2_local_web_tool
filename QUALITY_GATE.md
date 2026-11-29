@@ -82,6 +82,6 @@ QA参照はGeneration QAのread-only `gate_public.py`、dialectはMulti Caption�
 
 ## Backup / Rollback
 
-開始コミット `8a5baff`。バックアップ：`C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-4-20260925-233947`（shared DB、config、ARCHITECTURE、PHASE_B_REPORT）。今回のmigrationは追加table/indexのみで既存schema変更なし。
+開始コミット `8a5baff`。バックアップ：`C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-4-20260925-233947`（共有DB、設定、当時の文書）。今回のmigrationは追加table/indexのみで既存schema変更なし。
 
 通常は本B-4コミットをgit revertしてコードだけ戻せば、追加tableを残したまま既存機能を使用できる。再起動前に実行中Jobがないことを確認する。追加tableやmigration ledgerを手動削除しない。完全に開始前へ戻す必要がある場合のみ、Workbench停止後、現在DBとconfigを別途退避してから当該バックアップを復元する。開始後の編集を失うので、現在DBへ無条件に上書きしない。モデル・Workflow・画像原本の復元作業は不要。

@@ -38,4 +38,4 @@ BonsaiはこのFeatureで使用しません。Bonsai OFFのまま discovery、�
 
 ## Backup / rollback
 
-開始前backup: `C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-9-20260926-220447`（SQLite整合backup、README/ARCHITECTURE/PHASE_B_REPORT）。コードを戻す場合はB-9 commitをrevertしてWorkbenchを再起動します。追加tableと派生Assetは履歴保全のため残してください。DB自体をbackupへ戻す場合はWorkbench停止後に現DBを別途保全し、B-9以後のJob・Asset・他Feature変更が消えることを確認してから実施してください。通常はDB復元不要です。
+開始前backup: `C:\Users\maruk\Models\Bonsai-demo\backups\phase-b-9-20260926-220447`（SQLite整合バックアップと当時の文書）。コードを戻す場合はB-9 commitをrevertしてWorkbenchを再起動します。追加tableと派生Assetは履歴保全のため残してください。DB自体をbackupへ戻す場合はWorkbench停止後に現DBを別途保全し、B-9以後のJob・Asset・他Feature変更が消えることを確認してから実施してください。通常はDB復元不要です。

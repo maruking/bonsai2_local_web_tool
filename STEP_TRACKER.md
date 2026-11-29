@@ -42,4 +42,6 @@ Workbench画面の**Project Bootstrap**は、Project ID、絶対root path、Git 
 
 Project YAMLとRegistryは`agents.template`、`template_version`、`installed_version`、`output_path`を保持する。実際の導入版数とhashはSQLiteで保護し、古いYAML同期で戻さない。Template更新後も既存rootを自動更新しない。画面の**Preview AGENTS Install / Update**で現在内容・新版・backup予定を確認し、★maruが**Apply**した時だけrootのファイルを書き換える。変更済みAGENTSは先に`.bak`へ保存し、`PROJECT_CONTEXT.md`は保持する。
 
-Git remoteはURLなしでもProjectを作成できる。既存Projectでは**Preview Git Remote**で現在/提案URLを確認し、Applyした場合だけローカルGit configとProject YAML/Registryを変更する。Hosted repository作成、接続確認、fetch、pushはこの機能に含まない。現在のWorkbench自身にremoteは未設定。
+Git remoteはURLなしでもProjectを作成できる。既存Projectでは**Preview Git Remote**で現在/提案URLを確認し、Applyした場合だけローカルGit configとProject YAML/Registryを変更する。Hosted repository作成、接続確認、fetch、pushはこの機能に含まない。Workbench自身のremoteは Project YAML の repository 欄を参照。
+
+C-1とC-1-2の検証時点の状態・結果コミットは、それぞれ [C-1スナップショット](project_control/snapshots/maru-local-ai-workbench/C-1.verify.yaml) と [C-1-2スナップショット](project_control/snapshots/maru-local-ai-workbench/C-1-2.verify.yaml) に残しています。現在の状態はStep Trackerの共有SQLiteを確認してください。
