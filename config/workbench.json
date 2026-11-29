@@ -1,5 +1,5 @@
 {
-  "projector": "vision/Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf",
+  "projector": "vision/Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf",
   "wd14_directory": "wd14",
   "wd14_repo": "SmilingWolf/wd-swinv2-tagger-v3",
   "wd14_revision": "627aef95638667ddcaa3ac8ae625e88ea5b02f51",

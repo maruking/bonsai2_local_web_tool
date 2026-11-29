@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet(8192,16384,32768,65536,262144)][int]$Context = 8192,
+    [ValidateSet(0,8192,16384,32768,65536,262144)][int]$Context = 0,
     [switch]$StressTest,
     [string]$Projector = ''
 )
@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 $root = (Resolve-Path (Join-Path $project '..\..')).Path
 $cfg = Get-Content (Join-Path $project 'config\baseline.json') -Raw | ConvertFrom-Json
+if ($Context -eq 0) { $Context = [int]$cfg.context }
 if ($Context -eq 262144 -and !$StressTest) { throw '262K requires explicit -StressTest.' }
 if ($cfg.host -ne '127.0.0.1' -or $cfg.gpu_layers -lt 1) { throw 'Loopback binding and GPU offload are required.' }
 $model = Join-Path $root $cfg.model
@@ -30,6 +31,10 @@ $argsList = @('-m',('"{0}"' -f $model),'--host','127.0.0.1','--port',"$($cfg.por
     '-ctk',$cfg.cache_k,'-ctv',$cfg.cache_v,'-np',"$($cfg.parallel)",'--jinja','--reasoning',$cfg.reasoning,
     '--no-context-shift','--metrics','--cache-ram',"$($cfg.cache_ram_mib)",'--ctx-checkpoints',"$($cfg.context_checkpoints)",
     '--log-verbosity','4','--cors-origins','http://127.0.0.1:8080,http://localhost:8080')
+if ($cfg.spec_type) {
+    $argsList += @('--spec-type',$cfg.spec_type,'--spec-draft-n-min',"$($cfg.spec_draft_n_min)",
+        '--spec-draft-n-max',"$($cfg.spec_draft_n_max)",'--spec-draft-p-min',"$($cfg.spec_draft_p_min)")
+}
 if ($Projector) {
     $Projector = (Resolve-Path -LiteralPath $Projector).Path
     $argsList += @('--mmproj',('"{0}"' -f $Projector),'--image-max-tokens','1024')
@@ -51,7 +56,8 @@ try {
     }
     if (!$ready) { throw "Startup timeout. See $stderr" }
     $log = Get-Content -LiteralPath $stderr -Raw
-    if ($log -notmatch 'offloaded 65/65 layers to GPU') { throw 'Full 65/65 GPU offload was not confirmed.' }
+    $offloadLayers = if ($cfg.expected_offload_layers) { [int]$cfg.expected_offload_layers } else { 65 }
+    if ($log -notmatch "offloaded $offloadLayers/$offloadLayers layers to GPU") { throw "Full $offloadLayers/$offloadLayers GPU offload was not confirmed." }
     $state = [ordered]@{pid=$proc.Id; process_start_utc=$proc.StartTime.ToUniversalTime().ToString('o'); context=$Context;
         launch_to_health_seconds=$watch.Elapsed.TotalSeconds; started_utc=(Get-Date).ToUniversalTime().ToString('o');
         runtime=$runtime; model=$model; projector=$Projector; command=('"{0}" {1}' -f $runtime,($argsList -join ' '));

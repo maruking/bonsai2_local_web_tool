@@ -1,12 +1,13 @@
 {
-  "model": "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
-  "model_sha256": "53107f530aa52eb00912263ab1ee29bd199261c87cd7b4ad4ca1318c1fe33ee3",
-  "runtime": "runtimes/llama.cpp/prism-b10709-9a9394a-cuda13.3/llama-server.exe",
+  "model": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+  "model_sha256": "e0fc5f3d47b9c926d52677d303b19df356a2376614b3e1cb9973865fc04ca431",
+  "runtime": "runtimes/llama.cpp/prism-b12178-03ec600-cuda12.4/llama-server.exe",
   "host": "127.0.0.1",
   "port": 8080,
   "alias": "bonsai2-27b",
-  "context": 8192,
+  "context": 16384,
   "gpu_layers": 99,
+  "expected_offload_layers": 66,
   "batch": 512,
   "ubatch": 128,
   "flash_attention": "on",
@@ -15,5 +16,9 @@
   "parallel": 1,
   "reasoning": "off",
   "cache_ram_mib": 1024,
-  "context_checkpoints": 2
+  "context_checkpoints": 2,
+  "spec_type": "draft-mtp",
+  "spec_draft_n_min": 0,
+  "spec_draft_n_max": 3,
+  "spec_draft_p_min": 0
 }
