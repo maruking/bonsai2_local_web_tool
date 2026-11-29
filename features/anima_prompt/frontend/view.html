@@ -1,0 +1,42 @@
+<section class="anima-card" aria-labelledby="anima-title">
+  <header class="anima-header"><h2 id="anima-title">✧ Anima Prompt Creator</h2><span>Bonsai 2.5</span></header>
+  <div class="anima-tabs" role="group" aria-label="入力形式">
+    <button type="button" id="anima-text-mode" aria-pressed="true">文章から作成</button>
+    <button type="button" id="anima-image-mode" aria-pressed="false">画像から作成</button>
+  </div>
+  <form id="anima-form">
+    <fieldset id="anima-inputs">
+      <div id="anima-image-panel" hidden>
+        <label class="anima-drop" id="anima-drop" for="anima-file">
+          <img id="anima-preview" alt="参照画像のプレビュー" hidden>
+          <strong>参照画像をドロップ、または選択</strong>
+          <small>PNG / JPEG / WebP · 8 MiBまで</small>
+          <input id="anima-file" type="file" accept="image/png,image/jpeg,image/webp">
+        </label>
+        <p id="anima-filename"></p>
+      </div>
+      <label><span id="anima-input-label">画像の説明・制作指示</span>
+        <textarea id="anima-instruction" rows="4" maxlength="6000" required placeholder="人物の外見、衣装、ポーズ、背景などを日本語または英語で入力"></textarea>
+      </label>
+      <small>LoRAトリガーをそのまま出力するには、別行に「trigger: My_Trigger」と入力します。</small>
+    </fieldset>
+    <div class="anima-options">
+      <label>Anima Checkpoint<select id="anima-checkpoint"></select></label>
+      <label>Output Format<select id="anima-format">
+        <option value="hybrid">Tags + Natural Language</option>
+        <option value="tags">Tags Only</option>
+        <option value="natural">Natural Language Only</option>
+      </select></label>
+    </div>
+    <p id="anima-profile-note" class="anima-note"></p>
+    <button type="submit" id="anima-generate">Generate</button>
+    <p id="anima-status" role="status" aria-live="polite"></p>
+  </form>
+  <section id="anima-result" class="anima-result" aria-label="生成結果" hidden>
+    <div class="anima-output-header"><label for="anima-positive">Positive Prompt</label><button type="button" id="anima-copy-positive" aria-label="Copy Positive Prompt">Copy</button></div>
+    <textarea id="anima-positive" rows="7" spellcheck="false"></textarea>
+    <div class="anima-output-header"><label for="anima-negative">Negative Prompt</label><button type="button" id="anima-copy-negative" aria-label="Copy Negative Prompt">Copy</button></div>
+    <textarea id="anima-negative" rows="3" spellcheck="false"></textarea>
+    <div id="anima-uncertainties" hidden><h3>要確認</h3><ul id="anima-uncertainty-list"></ul></div>
+  </section>
+</section>

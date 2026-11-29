@@ -1,0 +1,23 @@
+{
+  "id": "anima_prompt",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "name": "Anima Prompt",
+  "section": "ai",
+  "order": -1,
+  "page_route": "/anima-prompt",
+  "frontend": {
+    "entry": "features/anima_prompt/frontend/entry.js",
+    "template": "features/anima_prompt/frontend/view.html",
+    "style": ["features/anima_prompt/frontend/style.css"],
+    "mode": "esm"
+  },
+  "api_prefix": "/api/anima_prompt",
+  "backend_entry": "features/anima_prompt/backend.py",
+  "vram": "required",
+  "operations": {"generate": {"vram": "required", "runtime": "bonsai"}},
+  "provides": ["anima_prompt"],
+  "requires": ["workbench"],
+  "optional": [],
+  "default_enabled": true
+}

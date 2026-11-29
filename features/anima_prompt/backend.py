@@ -1,0 +1,188 @@
+import json
+import re
+from urllib.error import URLError
+
+from backend.core.config import PROJECT
+from backend.core.routing import Response, Route
+from backend.public.workbench import complete_image, complete_text
+from backend.services import uploads
+
+CONFIG = PROJECT / 'config/features/anima_prompt.json'
+SYSTEM = CONFIG.with_suffix('.system.txt')
+POLICY = uploads.UploadPolicy(8 * 1024 * 1024, 20_000_000)
+KINDS = ('meta', 'count', 'character', 'series', 'artist', 'literal', 'general')
+SCORE = re.compile(r'score_[1-9]', re.I)
+LITERAL = re.compile(r'<(?:lora|lyco|embedding):[^<>\r\n]{1,160}>|\((?:[^()\r\n]|\([^()\r\n]*\)){1,160}:[+-]?\d+(?:\.\d+)?\)|\bembedding:[\w./-]+', re.I)
+TRIGGERS = re.compile(r'^\s*(?:lora\s*)?(?:trigger(?:s| words?)?|トリガー(?:語)?)\s*[:：][ \t]*(.+)$', re.I | re.M)
+QUALITY = {'masterpiece', 'best quality', 'good quality', 'normal quality', 'low quality', 'worst quality'}
+META = {'safe', 'sensitive', 'nsfw', 'explicit', 'highres', 'absurdres', 'newest', 'recent', 'mid', 'early', 'old'}
+
+
+def object_schema(fields):
+    return dict(type='object', properties=fields, required=list(fields), additionalProperties=False)
+
+
+STRING = {'type': 'string'}
+TAG = object_schema({'text': STRING, 'kind': {'type': 'string', 'enum': list(KINDS)}})
+SCHEMA = object_schema({
+    'tags': {'type': 'array', 'items': TAG},
+    'natural_language': STRING,
+    'negative_candidates': {'type': 'array', 'items': STRING},
+    'uncertainties': {'type': 'array', 'items': STRING},
+})
+
+
+def config():
+    return json.loads(CONFIG.read_text(encoding='utf-8'))
+
+
+def parse_output(raw):
+    def invalid():
+        return ValueError('Bonsaiの構造化出力が不正です。入力を調整して再生成してください。')
+
+    def clean(value, limit):
+        if not isinstance(value, str) or not value.strip() or len(value) > limit or '\x00' in value:
+            raise invalid()
+        return value.strip()
+
+    try:
+        value = json.loads(raw)
+    except (ValueError, TypeError) as exc:
+        raise invalid() from exc
+    if not isinstance(value, dict) or value.keys() != SCHEMA['properties'].keys():
+        raise invalid()
+    if any(not isinstance(value[key], list) or len(value[key]) > limit
+           for key, limit in [('tags', 100), ('negative_candidates', 40), ('uncertainties', 40)]):
+        raise invalid()
+    for tag in value['tags']:
+        if not isinstance(tag, dict) or tag.keys() != TAG['properties'].keys() or tag['kind'] not in KINDS:
+            raise invalid()
+        tag['text'] = clean(tag['text'], 200)
+    value['natural_language'] = clean(value['natural_language'], 5000)
+    for key in ('negative_candidates', 'uncertainties'):
+        value[key] = [clean(item, 300) for item in value[key]]
+    return value
+
+
+def unique(items):
+    return list(dict.fromkeys(items))
+
+
+def literal_tokens(instruction, negative_candidates):
+    negative = {token.casefold() for text in negative_candidates for token in LITERAL.findall(text)}
+    tokens = [match.group() for match in LITERAL.finditer(instruction) if match.group().casefold() not in negative]
+    for line in TRIGGERS.findall(instruction):
+        tokens.extend(item.strip() for item in line.split(',') if item.strip())
+    return unique(tokens)
+
+
+def normal_tag(text):
+    score = text.strip().lower()
+    if SCORE.fullmatch(score):
+        return score
+    return ' '.join(text.lower().replace('_', ' ').split())
+
+
+def normalize(result, instruction):
+    literals = literal_tokens(instruction, result['negative_candidates'])
+    literal_lookup = {token.casefold(): token for token in literals}
+    tags = {kind: [] for kind in KINDS}
+    seen = set()
+    for entry in result['tags'] + [dict(text=token, kind='literal') for token in literals]:
+        text, kind = entry['text'], entry['kind']
+        if text.casefold() in literal_lookup:
+            text, kind = literal_lookup[text.casefold()], 'literal'
+        if LITERAL.fullmatch(text):
+            kind = 'literal'
+        if kind in ('character', 'series', 'artist'):
+            # Recover the user's spelling when the model changed case or separators.
+            name_pattern = r'[ _]+'.join(map(re.escape, re.split(r'[ _]+', text)))
+            match = re.search(r'(?<!\w)' + name_pattern + r'(?!\w)', instruction, re.I)
+            text = match.group() if match else text
+            if kind == 'artist' and not text.startswith('@'):
+                text = '@' + text
+        elif kind != 'literal':
+            text = normal_tag(text)
+            if text in META or text in QUALITY or SCORE.fullmatch(text) or re.fullmatch(r'year \d{4}', text):
+                kind = 'meta'
+            elif re.fullmatch(r'\d+(?:girls?|boys?|others?)', text):
+                kind = 'count'
+        key = text if kind == 'literal' else text.casefold()
+        if key not in seen:
+            tags[kind].append(text)
+            seen.add(key)
+    result['tags'] = [dict(text=text, kind=kind) for kind in KINDS for text in tags[kind]]
+    present = {normal_tag(tag['text']) for tag in result['tags']}
+    negative = []
+    for tag in result['negative_candidates']:
+        formatted = tag if LITERAL.fullmatch(tag) else normal_tag(tag)
+        if formatted and normal_tag(formatted) not in present:
+            negative.append(formatted)
+    result['negative_candidates'] = unique(negative)
+    result['uncertainties'] = unique(result['uncertainties'])
+    return result
+
+
+def variants(result, profiles):
+    output = {}
+    for ident, profile in profiles.items():
+        remove_score = ident == 'aesthetic'
+        allowed = lambda text: not (remove_score and SCORE.fullmatch(text))
+        tags = [tag for tag in result['tags'] if allowed(tag['text'])]
+        defaults = profile['quality'] + profile['score']
+        requested = {tag['text'] for tag in tags}
+        if 'safe' not in requested and ident == 'base' and not requested.intersection({'sensitive', 'nsfw', 'explicit'}):
+            defaults = defaults + ['safe']
+        if requested.intersection(QUALITY):
+            defaults = [tag for tag in defaults if tag not in QUALITY]
+        if any(SCORE.fullmatch(tag) for tag in requested):
+            defaults = [tag for tag in defaults if not SCORE.fullmatch(tag)]
+        tag_text = ', '.join(unique(defaults + [tag['text'] for tag in tags]))
+        natural_prefix = unique(defaults + [tag['text'] for tag in tags
+                                if tag['kind'] in ('artist', 'literal') or tag['text'] in QUALITY
+                                or SCORE.fullmatch(tag['text']) or tag['text'] in {'safe', 'sensitive', 'nsfw', 'explicit'}])
+        natural = result['natural_language']
+        natural_text = ', '.join(natural_prefix) + '. ' + natural if natural_prefix else natural
+        negative = ', '.join(unique([tag for tag in profile['negative'] + result['negative_candidates']
+                                     if allowed(tag) and tag not in requested and tag not in defaults])) if profile['use_negative'] else ''
+        output[ident] = {
+            'tags': dict(positive=tag_text, negative=negative),
+            'natural': dict(positive=natural_text, negative=negative),
+            'hybrid': dict(positive='\n\n'.join(part for part in (tag_text, natural) if part), negative=negative),
+        }
+    return output
+
+
+def generate(body, manager):
+    mode, instruction = body.get('mode'), body.get('instruction', '')
+    if mode not in ('text', 'image') or not isinstance(instruction, str) or len(instruction) > 6000:
+        raise ValueError('入力モードを選び、文章を6000文字以内で入力してください。')
+    instruction = instruction.strip()
+    if mode == 'text' and not instruction:
+        raise ValueError('文章を入力してください。')
+    image = None
+    if mode == 'image':
+        try:
+            raw = uploads.decode_base64(body.get('image'), POLICY.max_bytes)
+            image = uploads.preview(raw, POLICY, dimension=1280)
+        except ValueError as exc:
+            raise ValueError('PNG / JPEG / WebPの有効な画像（8 MiB以内）を選んでください。') from exc
+    system = SYSTEM.read_text(encoding='utf-8')
+    prompt = f'Input mode: {mode}\nProduction instructions:\n{instruction or "(No changes requested.)"}'
+    options = dict(max_tokens=1700, response_schema=('anima_prompt', SCHEMA))
+    try:
+        completed = (complete_text(manager, prompt, system, **options) if image is None
+                     else complete_image(manager, prompt, system, image, **options))
+    except (RuntimeError, URLError, TimeoutError) as exc:
+        return Response({'error': 'Bonsaiの推論に失敗しました。Runtime状態を確認して再試行してください。'
+                                  + f' ({exc})'}, 502)
+    result = normalize(parse_output(completed['output']), instruction)
+    return dict(result=result, variants=variants(result, config()['profiles']),
+                inference_seconds=completed['inference_seconds'], total_seconds=completed['total_seconds'])
+
+
+def routes(context):
+    return [
+        Route('GET', '/api/anima_prompt', lambda b, p: config()),
+        Route('POST', '/api/anima_prompt', lambda b, p: generate(b, context.runtime), 12_000_000),
+    ]

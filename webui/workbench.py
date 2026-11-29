@@ -189,7 +189,7 @@ def tag_image(job, manager, general=0.35, character=0.85):
     return selected
 
 
-def completion(manager, prompt, system, image=None, max_tokens=768):
+def completion(manager, prompt, system, image=None, max_tokens=768, *, response_schema=None):
     with manager.lease(vision=image is not None) as lease_start:
         began = time.perf_counter()
         started = lease_start
@@ -209,6 +209,10 @@ def completion(manager, prompt, system, image=None, max_tokens=768):
             {'role':'user','content':content}], max_tokens=max_tokens, temperature=0.3, top_p=0.8,
             stream=True, stream_options={'include_usage':True}, cache_prompt=False,
             chat_template_kwargs={'enable_thinking':False})
+        if response_schema is not None:
+            name, schema = response_schema
+            body['response_format'] = {'type': 'json_schema', 'json_schema':
+                                       {'name': name, 'strict': True, 'schema': schema}}
         request = urllib.request.Request(_dependencies.config()['inference_url'], json.dumps(body, ensure_ascii=False).encode(),
                                          {'Content-Type':'application/json'})
         text, ttft, usage, timings, finish = '', None, {}, {}, None

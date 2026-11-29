@@ -1,0 +1,28 @@
+{
+  "default_checkpoint": "base",
+  "checkpoint_evidence": "保存済みAnimaワークフローで anima-base-v1.0.safetensors を確認。現在のComfyUIセッションでの実行モデルは未確定。",
+  "profiles": {
+    "base": {
+      "label": "Anima Base",
+      "quality": ["masterpiece", "best quality"],
+      "score": ["score_7"],
+      "negative": ["worst quality", "low quality", "score_1", "score_2", "score_3", "blurry", "jpeg artifacts", "chromatic aberration"],
+      "use_negative": true
+    },
+    "aesthetic": {
+      "label": "Anima Aesthetic",
+      "quality": [],
+      "score": [],
+      "negative": ["blurry", "jpeg artifacts", "chromatic aberration"],
+      "use_negative": true
+    },
+    "turbo": {
+      "label": "Anima Turbo",
+      "quality": [],
+      "score": [],
+      "negative": [],
+      "use_negative": false,
+      "note": "公式推奨のCFG 1では通常のNegative Promptは効かないため、初期出力は空です。"
+    }
+  }
+}

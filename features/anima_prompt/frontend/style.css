@@ -1,0 +1,26 @@
+[data-feature="anima_prompt"] [hidden] { display: none !important; }
+.anima-card { max-width: 960px; margin: 0 auto; padding: clamp(16px, 3vw, 28px); color: #1d2821; background: #fff; border: 1px solid #d9e0d9; border-radius: 20px; }
+.anima-card .anima-header, .anima-card .anima-output-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.anima-card h2 { margin: 0; font-size: 1.35rem; }
+.anima-card h3 { font-size: 1rem; }
+.anima-header span { white-space: nowrap; background: #edf2ed; border-radius: 99px; padding: 4px 10px; font-size: .875rem; }
+.anima-tabs { display: flex; gap: 8px; margin: 18px 0; }
+.anima-card button { background: #edf2ed; color: #1d2821; border: 1px solid transparent; border-radius: 99px; padding: 8px 16px; cursor: pointer; }
+.anima-card button[aria-pressed="true"], .anima-card button[type="submit"] { background: #284936; color: #fff; }
+.anima-card button:disabled { cursor: wait; opacity: .55; }
+.anima-card label { display: block; font-weight: 600; }
+.anima-card textarea, .anima-card select { display: block; width: 100%; margin: 6px 0 10px; padding: 10px 14px; background: #fff; color: #1d2821; border: 1px solid #cfd7cf; border-radius: 10px; font: inherit; }
+.anima-card textarea { resize: vertical; }
+.anima-card select { border-radius: 99px; }
+.anima-card fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.anima-card .anima-drop { display: grid; text-align: center; justify-items: center; gap: 8px; padding: 20px 12px; border: 1px dashed #a6b7aa; border-radius: 14px; cursor: pointer; }
+.anima-drop[data-dragging="true"] { background: #e9f5eb; border-color: #3c8151; }
+.anima-drop img { max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; }
+.anima-card small, .anima-note, #anima-filename { color: #515d53; overflow-wrap: anywhere; }
+.anima-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.anima-note, #anima-status { margin: 8px 0; font-size: .9rem; }
+#anima-status[data-error="true"] { color: #9b2626; }
+.anima-result { margin-top: 16px; padding-top: 16px; border-top: 1px solid #d9e0d9; }
+.anima-result textarea { background: #f8faf8; margin-bottom: 16px; }
+.anima-output-header label { font-size: 1.05rem; }
+@media (max-width: 640px) { .anima-options { grid-template-columns: 1fr; gap: 0; } }
