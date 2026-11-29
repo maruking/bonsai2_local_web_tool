@@ -47,25 +47,52 @@ class JobTests(unittest.TestCase):
   def run(c,b):
    with runtime.lease():return {}
   self.register('runtime_fail',run,'gpu')
-  with patch.object(runtime,'_start',side_effect=RuntimeError('cold start failed')):
+  self.sample['processes']=[{'pid':424242,'name':'ComfyUI','used_mib':None}]
+  with patch.object(runtime,'refresh'),patch('backend.services.runtime.ps',side_effect=RuntimeError('Bonsai GPU allocation failed (out of memory)')) as ps:
    job=self.wait_status(self.submit('runtime_fail'),{'failed'})
-  self.assertIn('cold start failed',job['error']);self.assertEqual(runtime.status()['lease_count'],0)
+  self.assertIn('out of memory',job['error']);self.assertEqual(runtime.status()['lease_count'],0)
+  ps.assert_called_once_with('start_bonsai2.ps1')
+  self.assertEqual(self.resources.snapshot()['external_processes'][0]['pid'],424242)
   self.assertFalse(self.resources.leases)
  def test_gpu_unavailable_and_queue_cancel(self):
-  self.sample['process_query_known']=False;self.register('gpu',lambda c,b:{},'gpu');ident=self.submit('gpu')
+  self.sample['gpu']={};self.register('gpu',lambda c,b:{},'gpu');ident=self.submit('gpu')
   time.sleep(.35);job=self.service.get(ident);self.assertEqual(job['status'],'queued');self.assertIn('telemetry',job['message'])
   self.assertEqual(self.service.cancel(ident)['status'],'cancelled')
- def test_external_gpu_wait_then_run_without_kill(self):
+ def test_wait_for_capacity_then_run_with_external_process_present(self):
   self.sample['processes']=[{'pid':424242,'name':'ComfyUI','used_mib':6000}]
+  self.sample['gpu'].update(used_mib=22000,free_mib=2000)
   self.register('gpu',lambda c,b:{'ok':True},'gpu');ident=self.submit('gpu');time.sleep(.35)
-  self.assertEqual(self.service.get(ident)['status'],'queued');self.assertIn('External GPU',self.service.get(ident)['message'])
-  self.sample['processes']=[];job=self.wait_status(ident,{'succeeded'});self.assertTrue(job['result']['ok'])
- def test_configured_desktop_path_allows_small_usage_but_unknown_waits(self):
-  self.resources.config['desktop_process_paths']=['C:/known/Desktop.exe']
-  self.sample['processes']=[{'pid':44,'name':'C:/known/Desktop.exe','used_mib':None}];self.resources.refresh()
-  self.assertTrue(self.resources.try_acquire('desktop',{'estimated_vram_mb':2048})[0]);self.resources.release('desktop')
-  self.sample['processes'][0]['name']='C:/unknown/python.exe';self.resources.refresh()
-  self.assertFalse(self.resources.try_acquire('unknown',{'estimated_vram_mb':2048})[0])
+  self.assertEqual(self.service.get(ident)['status'],'queued')
+  self.assertIn('required 3072 MiB, free 2000 MiB, shortfall 1072 MiB',self.service.get(ident)['message'])
+  self.sample['gpu'].update(used_mib=7000,free_mib=17000)
+  job=self.wait_status(ident,{'succeeded'});self.assertTrue(job['result']['ok'])
+ def test_process_telemetry_is_diagnostic_only(self):
+  self.sample['gpu'].update(used_mib=7000,free_mib=17000)
+  self.sample['processes']=[{'pid':44,'name':'C:/unknown/WindowsTerminal.exe','used_mib':None}]
+  self.resources.refresh()
+  req={'runtime_id':'bonsai','estimated_vram_mb':8192}
+  self.assertTrue(self.resources.try_acquire('terminal',req)[0]);self.resources.release('terminal')
+  self.assertEqual(self.resources.snapshot()['external_processes'][0]['pid'],44)
+  self.sample.update(process_query_known=False,processes=[]);self.resources.refresh()
+  self.assertTrue(self.resources.try_acquire('unavailable',req)[0]);self.resources.release('unavailable')
+ def test_cold_and_warm_capacity_and_fresh_preflight(self):
+  req={'runtime_id':'bonsai','estimated_vram_mb':8192}
+  self.sample['gpu'].update(used_mib=14000,free_mib=10000);self.resources.refresh()
+  self.assertEqual(self.resources.try_acquire('cold',req),(False,'Insufficient VRAM: required 10240 MiB, free 10000 MiB, shortfall 240 MiB'))
+  self.resources.runtime=SimpleNamespace(active=lambda:True,status=lambda:{'external_usage':False})
+  self.assertTrue(self.resources.try_acquire('warm',req)[0])
+  try:
+   self.sample['gpu']=dict(total_mib=24000,free_mib=1500)
+   with self.assertRaisesRegex(ValueError,'required 1536 MiB, free 1500 MiB, shortfall 36 MiB'):
+    self.resources.ensure_capacity(req,reuse=True)
+  finally:self.resources.release('warm')
+ def test_worker_rechecks_capacity_before_handler(self):
+  self.resources.memory_provider=lambda:{'total_mib':24000,'free_mib':1000}
+  def unexpected(c,b):
+   self.fail('GPU handler ran after VRAM dropped')
+  self.register('preflight',unexpected,'gpu')
+  job=self.wait_status(self.submit('preflight'),{'failed'})
+  self.assertIn('shortfall 2072 MiB',job['error'])
  def test_external_runtime_busy_or_unknown_waits(self):
   runtime=SimpleNamespace(cached_pid=lambda:99,active=lambda:True,status=lambda:{'external_usage':True})
   self.resources.runtime=runtime;self.resources.refresh()
@@ -74,6 +101,23 @@ class JobTests(unittest.TestCase):
   self.assertFalse(self.resources.try_acquire('direct',{'runtime_id':'bonsai','estimated_vram_mb':8192})[0])
   runtime.status=lambda:{'external_usage':False}
   self.assertTrue(self.resources.try_acquire('direct',{'runtime_id':'bonsai','estimated_vram_mb':8192})[0]);self.resources.release('direct')
+ def test_idle_watcher_checks_activity_and_unloads_only_when_idle(self):
+  settings={'model':'bonsai','idle_timeout_minutes':15,'auto_unload':False,'status_poll_seconds':1}
+  manager=Manager(lambda:settings,lambda:self.root/'projector',watch=False)
+  manager._own['bonsai_status']='ACTIVE'
+  inactive={'requests_processing':0,'requests_deferred':0}
+  with patch.object(manager,'refresh'),patch.object(manager.done,'wait',side_effect=[False,True]),\
+       patch('backend.services.runtime.metrics',return_value=inactive),patch.object(manager,'stop') as stop:
+   manager.watch_idle()
+   self.assertFalse(manager.external_usage)
+   stop.assert_not_called()
+  settings['auto_unload']=True
+  manager.last_activity=time.monotonic()-901
+  with patch.object(manager,'refresh'),patch.object(manager.done,'wait',side_effect=[False,False,True]),\
+       patch('backend.services.runtime.metrics',side_effect=[dict(inactive,requests_processing=1),inactive]),\
+       patch.object(manager,'stop') as stop:
+   manager.watch_idle()
+   stop.assert_called_once_with()
  def test_unknown_estimate_waits(self):
   self.resources.refresh();ok,reason=self.resources.try_acquire('unknown',{'lane':'gpu','estimated_vram_mb':None});self.assertFalse(ok);self.assertIn('estimate unknown',reason)
  def test_asset_finalize_failure_not_success(self):
@@ -104,7 +148,7 @@ class JobTests(unittest.TestCase):
   self.assertEqual(a,b);self.assertNotEqual(a,self.submit('idempotent'))
   with self.assertRaises(ValueError):self.submit('idempotent',{'changed':1},key='stable')
  def test_queue_full(self):
-  self.service.config['queue_limit']=1;self.sample['process_query_known']=False;self.register('queued',lambda c,b:{},'gpu');self.submit('queued')
+  self.service.config['queue_limit']=1;self.sample['gpu']={};self.register('queued',lambda c,b:{},'gpu');self.submit('queued')
   with self.assertRaisesRegex(ValueError,'queue full'):self.submit('queued')
  def test_restart_marks_running_interrupted_no_retry(self):
   self.service.stop();self.register('recover',lambda c,b:{})
@@ -114,7 +158,7 @@ class JobTests(unittest.TestCase):
    second.start();self.assertEqual(second.get(row['id'])['status'],'interrupted');time.sleep(.3);self.assertEqual(second.get(row['id'])['status'],'interrupted')
   finally:second.stop()
  def test_second_dispatcher_does_not_interrupt_live_jobs(self):
-  self.sample['process_query_known']=False;self.register('queued',lambda c,b:{},'gpu');ident=self.submit('queued')
+  self.sample['gpu']={};self.register('queued',lambda c,b:{},'gpu');ident=self.submit('queued')
   second=JobService(self.db,self.resources,CONFIG,self.assets)
   with self.assertRaisesRegex(RuntimeError,'Another Job dispatcher'):second.start()
   self.assertEqual(self.service.get(ident)['status'],'queued')

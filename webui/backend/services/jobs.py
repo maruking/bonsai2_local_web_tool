@@ -121,6 +121,9 @@ class JobService:
         try:
             context.check();context.progress(None,'Processing','processing')
             spec=self.operations[(job['feature_id'],job['operation_id'])]
+            if job['resource']['lane']=='gpu' and job['resource'].get('runtime_id')!='bonsai':
+                self.resources.ensure_capacity(job['resource'])
+                context.check()
             result=spec.handler(context,job['input'])
             context.check()
             if isinstance(result,dict) and result.get('error'):

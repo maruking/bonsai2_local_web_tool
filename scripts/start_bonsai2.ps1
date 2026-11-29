@@ -67,7 +67,15 @@ try {
     $state | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $logdir "$stamp-startup.json")
     Write-Output "Ready: $($state.endpoint) | PID $($proc.Id) | context $Context | load $([math]::Round($watch.Elapsed.TotalSeconds,2)) s"
 } catch {
+    $failure = $_
+    if (!$proc.HasExited) {
+        Stop-Process -InputObject $proc
+        [void]$proc.WaitForExit(5000)
+    }
     & nvidia-smi | Set-Content -Encoding utf8 (Join-Path $logdir "$stamp-failure-gpu.txt")
-    if (!$proc.HasExited) { Stop-Process -Id $proc.Id }
+    $failureLog = Get-Content -LiteralPath $stderr -Raw -ErrorAction SilentlyContinue
+    if ($failureLog -match 'out of memory|cuda_error_out_of_memory|CUDA error:\s*2\b' -or $failure.Exception.Message -match 'out of memory') {
+        throw "Bonsai GPU allocation failed (out of memory). See $stderr"
+    }
     throw
 }

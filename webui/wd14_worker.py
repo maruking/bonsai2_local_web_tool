@@ -9,18 +9,25 @@ import time
 
 import numpy as np
 import onnxruntime as ort
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 def gpu():
-    return float(subprocess.check_output(['nvidia-smi', '-i', '0', '--query-gpu=memory.used',
-        '--format=csv,noheader,nounits'], creationflags=subprocess.CREATE_NO_WINDOW, text=True).strip())
+    if '--cpu-only' in sys.argv[3:]:
+        return None
+    try:
+        return float(subprocess.check_output(['nvidia-smi', '-i', '0', '--query-gpu=memory.used',
+            '--format=csv,noheader,nounits'], creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            text=True, timeout=5).strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
 
 
 def main():
     image_path, model_dir = map(Path, sys.argv[1:3])
     before = gpu()
     options = ort.SessionOptions()
+    ort.disable_telemetry_events()
     options.intra_op_num_threads = 8
     options.inter_op_num_threads = 1
     start = time.perf_counter()
@@ -30,8 +37,11 @@ def main():
     active = gpu()
     inp = session.get_inputs()[0]
     size = int(inp.shape[1])
+    if len(inp.shape) != 4 or inp.shape[2:] != [size, 3]:
+        raise RuntimeError(f'Unsupported WD14 input shape: {inp.shape}')
     with Image.open(image_path) as original:
-        rgba = original.convert('RGBA')
+        oriented = ImageOps.exif_transpose(original) if '--exif' in sys.argv[3:] else original
+        rgba = oriented.convert('RGBA')
         canvas = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
         canvas.alpha_composite(rgba)
         rgb = canvas.convert('RGB')
@@ -43,9 +53,9 @@ def main():
     started = time.perf_counter()
     probabilities = session.run(None, {inp.name: pixels})[0][0]
     inference = time.perf_counter() - started
-    with (model_dir / 'selected_tags.csv').open(encoding='utf-8') as stream:
+    with (model_dir / 'selected_tags.csv').open(encoding='utf-8-sig') as stream:
         labels = list(csv.DictReader(stream))
-    if len(labels) != len(probabilities):
+    if len(labels) != len(probabilities) or not np.isfinite(probabilities).all():
         raise RuntimeError('ONNX output and selected_tags.csv do not match')
     rows = [dict(tag=row['name'], category=int(row['category']), confidence=float(p))
             for row, p in zip(labels, probabilities)]

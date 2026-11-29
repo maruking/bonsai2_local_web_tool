@@ -1,11 +1,9 @@
 """Engine adapters reuse the existing CPU worker and public Vision contract."""
-import importlib.util
 import json
 from pathlib import Path
-import sys
 from backend.core.config import PROJECT
 from backend.public.workbench import complete_image
-from backend.services.tool_process import tools
+from backend.services import wd14
 from .normalization import FIELDS, parse_analysis
 
 
@@ -22,7 +20,7 @@ class Engines:
     def availability(self):
         cfg = self.workbench_config()
         model = PROJECT.parents[1]/cfg['wd14_directory']
-        wd = all((model/name).is_file() for name in ('model.onnx','selected_tags.csv')) and importlib.util.find_spec('onnxruntime') is not None
+        wd = wd14.available(model)
         projector = (PROJECT.parents[1]/cfg['projector']).is_file()
         active = self.runtime.active()
         return [dict(id='wd14',name='WD14',status='AVAILABLE' if wd else 'UNAVAILABLE',resource='CPU / ONNX',reason='' if wd else 'Existing WD14 files/runtime unavailable'),
@@ -33,9 +31,8 @@ class Engines:
     def run(self, engine, path, options):
         if engine=='wd14':
             cfg = self.workbench_config()
-            completed = tools.run([sys.executable,str(PROJECT/'webui/wd14_worker.py'),str(path),
-                                   str(PROJECT.parents[1]/cfg['wd14_directory'])],timeout=self.settings()['wd14_timeout_seconds'])
-            raw = json.loads(completed['stdout'])
+            raw = wd14.run(path, PROJECT.parents[1]/cfg['wd14_directory'],
+                           timeout=self.settings()['wd14_timeout_seconds'])
             selected = {}
             for name, category, threshold in [('general',0,options['general_threshold']),('character',4,options['character_threshold']),('rating',9,0),('copyright',3,options['general_threshold'])]:
                 selected[name] = sorted([r for r in raw['scores'] if r['category']==category and r['confidence']>=threshold],key=lambda r:r['confidence'],reverse=True)

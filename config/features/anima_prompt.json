@@ -1,5 +1,20 @@
 {
   "default_checkpoint": "base",
+  "tagger": {
+    "default_model": "eva02",
+    "default_preset": "dataset",
+    "presets": {
+      "dataset": {"general": 0.35, "character": 0.35},
+      "workbench": {"general": 0.35, "character": 0.85}
+    },
+    "models": {
+      "eva02": {
+        "label": "WD EVA02 Large v3",
+        "directory": "W:/AI/apps/makeLora/kohya_ss/wd14_tagger_model/SmilingWolf_wd-eva02-large-tagger-v3"
+      },
+      "swinv2": {"label": "WD SwinV2 v3"}
+    }
+  },
   "checkpoint_evidence": "保存済みAnimaワークフローで anima-base-v1.0.safetensors を確認。現在のComfyUIセッションでの実行モデルは未確定。",
   "profiles": {
     "base": {

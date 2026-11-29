@@ -44,12 +44,23 @@ class Manager:
                 state=json.loads((RESULTS/'server-state.json').read_text(encoding='utf-8-sig'))
                 if not state.get('projector'):raise ValueError('Loaded runtime has no Vision projector. Stop it manually when idle, then restart.')
             if self.active():
+                current_metrics = metrics()
+                if not current_metrics or current_metrics.get('requests_processing', 0) or current_metrics.get('requests_deferred', 0):
+                    raise ValueError('Waiting for GPU: runtime requests busy or unknown')
                 self.last_activity = time.monotonic()
-                self.last_counters = metrics()
+                self.last_counters = current_metrics
+                if self.resources:
+                    self.resources.ensure_capacity(self._requirement(), reuse=True)
                 return {'already_active': True, 'startup': None}
-            before = gpu()
+            before = self.resources.ensure_capacity(self._requirement()) if self.resources else gpu()
             started = time.perf_counter()
-            ps('start_bonsai2.ps1', *(['-Projector', str(projector)] if projector.is_file() else []))
+            try:
+                ps('start_bonsai2.ps1', *(['-Projector', str(projector)] if projector.is_file() else []))
+            except RuntimeError as exc:
+                # The launcher cleans up the child it started. Let the lease unwind.
+                with self.lock:
+                    self.last_error = str(exc)
+                raise
             self.refresh()
             elapsed = time.perf_counter() - started
             if not self.active():
@@ -70,17 +81,18 @@ class Manager:
         with self.lock:self._own=own;self._observed_at=time.time()
     def cached_pid(self):
         with self.lock:return self._own.get('server_pid')
+    def _requirement(self):
+        return {'runtime_id':'bonsai','estimated_vram_mb':self.resources.config['bonsai_estimated_vram_mb'] if self.resources else None}
     def start(self,vision=False):
         owner='manual-'+uuid.uuid4().hex
-        req={'runtime_id':'bonsai','estimated_vram_mb':self.resources.config['bonsai_estimated_vram_mb'] if self.resources else None}
-        with (self.resources.acquire(owner,req) if self.resources else nullcontext()):return self._start(vision)
+        with (self.resources.acquire(owner,self._requirement()) if self.resources else nullcontext()):return self._start(vision)
     @contextmanager
     def lease(self,vision=False,owner_job_id=None,model_id=None):
         job=current();owner=owner_job_id or (job.id if job else 'chat-'+uuid.uuid4().hex)
         model_id=model_id or (job.job.get('runtime',{}).get('model_id') if job else None) or self.settings()['model']
         if model_id!=self.settings()['model']:raise ValueError('Automatic model switching is not supported')
         ident=uuid.uuid4().hex
-        requirement={'runtime_id':'bonsai','estimated_vram_mb':self.resources.config['bonsai_estimated_vram_mb'] if self.resources else None}
+        requirement=self._requirement()
         # Resource admission precedes inference serialization, including dispatcher reservations.
         # Otherwise a Chat waiter can hold inference_lock while a GPU Job holds admission.
         with (self.resources.acquire(owner,requirement) if self.resources else nullcontext()):
@@ -125,8 +137,8 @@ class Manager:
         while not self.done.wait(self.settings()['status_poll_seconds']):
             try:
                 self.refresh()
-                if not self.settings()['auto_unload'] or not self.active():
-                    with self.lock:self.last_counters=None
+                if not self.active():
+                    with self.lock:self.last_counters=None;self.external_usage=None
                     continue
                 current_metrics=metrics()
                 if not current_metrics:
@@ -139,7 +151,7 @@ class Manager:
                     if previous is None or counters!=previous:self.last_activity=time.monotonic()
                     self.last_counters=current_metrics
                     self.external_usage=bool(current_metrics.get('requests_processing',0) or current_metrics.get('requests_deferred',0))
-                    should_stop=not self.busy and not self.leases and not self.external_usage and time.monotonic()-self.last_activity>=self.settings()['idle_timeout_minutes']*60
+                    should_stop=self.settings()['auto_unload'] and not self.busy and not self.leases and not self.external_usage and time.monotonic()-self.last_activity>=self.settings()['idle_timeout_minutes']*60
                 if should_stop:self.stop()
             except Exception as exc:
                 with self.lock:self.last_error=str(exc)

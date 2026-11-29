@@ -9,13 +9,97 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
   const instruction = field('instruction'), preview = field('preview');
   const output = {positive: field('positive'), negative: field('negative')};
   const status = field('status'), drop = field('drop');
+  const engine = field('engine'), model = field('model');
+  const engineValue = () => engine.querySelector('input:checked').value;
+  const presetButtons = [...root.querySelectorAll('[data-anima-preset]')];
+  const general = field('general'), character = field('character');
+  for (const [id, profile] of Object.entries(config.tagger.models)) {
+    const note = id === 'eva02' ? '（Datasetと同じ）' : '';
+    const option = new Option(profile.label + note + (profile.available ? '' : '（利用不可）'), id);
+    option.disabled = !profile.available;
+    model.add(option);
+  }
+  if (config.tagger.models[config.tagger.default_model]?.available) model.value = config.tagger.default_model;
+  applyPreset(config.tagger.default_preset);
   for (const [value, profile] of Object.entries(config.profiles)) {
     checkpoint.add(new Option(profile.label, value));
   }
   checkpoint.value = config.default_checkpoint;
   let mode = 'text', image = '', selectedFile = null, fileRevision = 0, result = null, displayed = '';
   let drafts = {};
+  let detection = null, accepted = new Set(), preferredFormat = 'hybrid';
   const instructions = {text: '', image: ''};
+
+  function applyPreset(preset) {
+    const thresholds = config.tagger.presets[preset];
+    if (!thresholds) return;
+    general.value = thresholds.general;
+    character.value = thresholds.character;
+    showThresholds();
+  }
+
+  function showThresholds() {
+    field('general-value').value = general.valueAsNumber.toFixed(2);
+    field('character-value').value = character.valueAsNumber.toFixed(2);
+    for (const button of presetButtons) {
+      const values = config.tagger.presets[button.dataset.animaPreset];
+      button.setAttribute('aria-pressed', String(values.general === general.valueAsNumber &&
+                                                 values.character === character.valueAsNumber));
+    }
+  }
+
+  const usesWD = () => mode === 'image' && engineValue() !== 'bonsai';
+  const onlyWD = () => usesWD() && engineValue() === 'wd14';
+  const tagKey = row => row.kind + '/' + row.tag;
+
+  function filteredScores() {
+    const scores = detection?.scores || [];
+    const thresholds = {general: general.valueAsNumber, character: character.valueAsNumber, series: general.valueAsNumber};
+    const limits = {general: 60, character: 50, series: 50};
+    return Object.keys(thresholds).flatMap(kind => scores
+      .filter(row => row.kind === kind && row.confidence >= thresholds[kind])
+      .sort((a, b) => b.confidence - a.confidence || a.tag.localeCompare(b.tag)).slice(0, limits[kind]));
+  }
+
+  function showDetection() {
+    field('tag-review').hidden = !detection;
+    field('wd-time').textContent = detection
+      ? `WD14 · CPU推論 ${detection.inference_seconds.toFixed(2)} 秒 · 全体 ${detection.total_seconds.toFixed(2)} 秒` : '';
+    const rows = filteredScores();
+    const display = row => `${row.tag} · ${(row.confidence * 100).toFixed(2)}%`;
+    field('general-tags').textContent = rows.filter(row => row.kind === 'general').map(display).join('、') || '該当なし';
+    const identities = rows.filter(row => row.kind !== 'general');
+    field('identity').replaceChildren(...identities.map(row => {
+      const label = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = accepted.has(tagKey(row));
+      check.onchange = () => check.checked ? accepted.add(tagKey(row)) : accepted.delete(tagKey(row));
+      label.append(check, ' ' + (row.kind === 'character' ? 'Character' : 'Copyright') + ' · ' + display(row));
+      return label;
+    }));
+    if (!identities.length) field('identity').textContent = 'しきい値以上のCharacter / Copyright候補はありません。';
+  }
+
+  function clearDetection() {
+    detection = null;
+    accepted = new Set();
+    showDetection();
+  }
+
+  function syncEngine() {
+    field('resource').hidden = mode !== 'image';
+    field('resource-value').value = {wd14: 'CPU', bonsai: 'GPU', hybrid: 'CPU + GPU'}[engineValue()];
+    field('tagger').hidden = !usesWD();
+    field('tagger').disabled = !usesWD();
+    instruction.disabled = onlyWD();
+    field('input-hint').textContent = onlyWD()
+      ? 'WD14 Onlyはタグ抽出のみです。変更指示と自然文はBonsaiを使う方式で利用できます。'
+      : 'LoRAトリガーをそのまま出力するには、別行に「trigger: My_Trigger」と入力します。';
+    format.disabled = onlyWD();
+    format.value = onlyWD() ? 'tags' : preferredFormat;
+    render();
+  }
 
   function notice(text, error = false) {
     status.textContent = text;
@@ -27,6 +111,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
       instructions[mode] = instruction.value;
       mode = next;
       instruction.value = instructions[mode];
+      clearResult();
     }
     field('image-panel').hidden = mode !== 'image';
     field('text-mode').setAttribute('aria-pressed', String(mode === 'text'));
@@ -35,11 +120,13 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     instruction.required = mode === 'text';
     instruction.placeholder = mode === 'text' ? '人物、衣装、ポーズ、背景などを日本語または英語で入力'
       : '例：衣装と髪型を維持し、背景だけ夜の城に変更する';
+    syncEngine();
   }
 
   async function selectImage(file) {
     if (!file || scope.busy) return;
     const revision = ++fileRevision;
+    clearDetection();
     image = '';
     selectedFile = null;
     preview.hidden = true;
@@ -75,8 +162,10 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     field('profile-note').textContent = profile.note || (checkpoint.value === config.default_checkpoint ? config.checkpoint_evidence : '');
     if (!result) return;
     if (displayed) drafts[displayed] = {positive: output.positive.value, negative: output.negative.value};
-    displayed = checkpoint.value + '/' + format.value;
-    const content = drafts[displayed] || result.variants[checkpoint.value][format.value];
+    const outputs = result.variants[checkpoint.value];
+    const resultFormat = outputs[format.value] ? format.value : 'tags';
+    displayed = checkpoint.value + '/' + resultFormat;
+    const content = drafts[displayed] || outputs[resultFormat];
     Object.keys(output).forEach(key => { output[key].value = content[key]; });
     field('result').hidden = false;
   }
@@ -104,7 +193,49 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     delete drop.dataset.dragging;
     selectImage(event.dataTransfer.files[0]);
   };
-  checkpoint.onchange = format.onchange = render;
+  checkpoint.onchange = render;
+  format.onchange = () => { preferredFormat = format.value; render(); };
+  function clearResult() {
+    result = null;
+    displayed = '';
+    drafts = {};
+    field('result').hidden = true;
+  }
+  engine.onchange = () => {
+    clearResult();
+    syncEngine();
+  };
+  model.onchange = clearDetection;
+  for (const button of presetButtons) {
+    button.onclick = () => { applyPreset(button.dataset.animaPreset); showDetection(); };
+  }
+  general.oninput = character.oninput = () => { showThresholds(); showDetection(); };
+  async function detectTags() {
+    if (detection) return;
+    notice('WD14でタグを検出中…');
+    detection = await api('/api/anima_prompt/detect', {image, model: model.value});
+    accepted = new Set();
+    showDetection();
+  }
+
+  const operationControls = ['inputs', 'generate', 'text-mode', 'image-mode'].map(field);
+  function runOperation(action) {
+    return context.operation(async () => {
+      operationControls.forEach(control => { control.disabled = true; });
+      try { await action(); }
+      catch (error) { notice(error.message, true); }
+      finally { operationControls.forEach(control => { control.disabled = false; }); }
+    });
+  }
+
+  field('detect').onclick = async () => {
+    if (scope.busy) return;
+    if (!image || !model.value) { notice('画像と利用可能なWD14モデルを選んでください。', true); return; }
+    return runOperation(async () => {
+      await detectTags();
+      notice('タグ候補を表示しました。採用したい候補があれば選んでから Generate を押してください。');
+    });
+  };
   for (const key of Object.keys(output)) {
     field('copy-' + key).onclick = async () => {
       try {
@@ -119,28 +250,31 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     event.preventDefault();
     if (scope.busy) return;
     if (mode === 'image' && !image) { notice('参照画像を選んでください。', true); return; }
-    const payload = {mode, instruction: instruction.value};
-    if (mode === 'image') payload.image = image;
-    const controls = ['generate', 'inputs', 'text-mode', 'image-mode'].map(field);
-    return context.operation(async () => {
-      controls.forEach(control => { control.disabled = true; });
-      notice('Bonsai 2.5で生成中…');
+    if (usesWD() && !model.value) { notice('利用可能なWD14モデルを選んでください。', true); return; }
+    const wd = usesWD();
+    const cpu = onlyWD();
+    const payload = {mode, instruction: cpu ? '' : instruction.value};
+    if (mode === 'image') {
+      payload.engine = engineValue();
+      if (!cpu) payload.image = image;
+    }
+    return runOperation(async () => {
+      if (wd) {
+        await detectTags();
+        payload.wd14_tags = filteredScores().map(({tag, kind, confidence}) =>
+          ({tag, kind, confidence: Math.round(confidence * 10000) / 10000,
+            accepted: kind === 'general' || accepted.has(kind + '/' + tag)}));
+      }
+      notice(cpu ? 'WD14タグを整形中…' : 'Bonsai 2.5で生成中…');
       try {
         result = await api('/api/anima_prompt', payload);
         displayed = '';
         drafts = {};
         render();
         renderUncertainties();
-        notice(`生成完了 · 推論 ${result.inference_seconds.toFixed(2)} 秒`);
-      } catch (error) {
-        const message = error.message.includes('External GPU usage detected')
-          ? '外部GPU利用を検出しました。ComfyUIなどの処理を終了してから再試行してください。'
-          : error.message;
-        notice(message, true);
-      }
-      finally {
-        controls.forEach(control => { control.disabled = false; });
-        context.runtime.refresh();
+        notice(cpu ? 'タグの整形が完了しました。' : `生成完了 · Bonsai推論 ${result.inference_seconds.toFixed(2)} 秒`);
+      } finally {
+        if (!cpu) context.runtime.refresh();
       }
     });
   };
@@ -150,7 +284,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     snapshot() {
       instructions[mode] = instruction.value;
       if (displayed) drafts[displayed] = {positive: output.positive.value, negative: output.negative.value};
-      return {mode, instructions, selectedFile, result, drafts};
+      return {mode, instructions, selectedFile, result, drafts, detection, accepted: [...accepted], preferredFormat};
     },
     async restore(saved) {
       switchMode(saved.mode);
@@ -158,9 +292,14 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
       result = saved.result;
       drafts = saved.drafts;
       if (saved.selectedFile) await selectImage(saved.selectedFile);
+      detection = saved.detection ?? null;
+      accepted = new Set(saved.accepted ?? []);
+      preferredFormat = saved.preferredFormat ?? 'hybrid';
     },
     afterRestore() {
-      render();
+      syncEngine();
+      showThresholds();
+      showDetection();
       if (result) renderUncertainties();
     }
   };

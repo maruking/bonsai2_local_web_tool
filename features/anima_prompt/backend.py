@@ -6,6 +6,7 @@ from backend.core.config import PROJECT
 from backend.core.routing import Response, Route
 from backend.public.workbench import complete_image, complete_text
 from backend.services import uploads
+from . import tagger
 
 CONFIG = PROJECT / 'config/features/anima_prompt.json'
 SYSTEM = CONFIG.with_suffix('.system.txt')
@@ -30,10 +31,19 @@ SCHEMA = object_schema({
     'negative_candidates': {'type': 'array', 'items': STRING},
     'uncertainties': {'type': 'array', 'items': STRING},
 })
+HYBRID_SCHEMA = object_schema({
+    **SCHEMA['properties'],
+    'identity_removals': {'type': 'array', 'items': object_schema({'tag': STRING, 'instruction_quote': STRING})},
+})
 
 
 def config():
     return json.loads(CONFIG.read_text(encoding='utf-8'))
+
+
+def public_config():
+    settings = config()
+    return {**settings, 'tagger': tagger.public_settings(settings['tagger'])}
 
 
 def parse_output(raw):
@@ -153,6 +163,42 @@ def variants(result, profiles):
     return output
 
 
+def identity_tags(result, evidence, removals, instruction):
+    candidates = {normal_tag(row['tag']): row for row in evidence if row['kind'] in ('character', 'series')}
+    removed = set()
+    if isinstance(removals, list) and len(removals) <= 40:
+        for entry in removals:
+            if not isinstance(entry, dict):
+                continue
+            tag, quote = entry.get('tag'), entry.get('instruction_quote')
+            if isinstance(tag, str) and isinstance(quote, str) and len(quote.strip()) >= 4 and quote in instruction:
+                removed.add(normal_tag(tag))
+    exact = [dict(text=name, kind=row['kind']) for name, row in candidates.items()
+             if row['accepted'] and name not in removed]
+    explicitly_named = normal_tag(instruction)
+    kept_names = {row['text'] for row in exact}
+    output = list(exact)
+    for tag in result['tags']:
+        name = normal_tag(tag['text'])
+        if name in kept_names or name in removed:
+            continue
+        identity = name in candidates or tag['kind'] in ('character', 'series')
+        if identity and not re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', explicitly_named):
+            continue
+        output.append(tag)
+    result['tags'] = output
+    return exact
+
+
+def wd14_prompt(body):
+    tags = [dict(text=normal_tag(row['tag']), kind=row['kind'])
+            for row in tagger.evidence(body) if row['accepted']]
+    result = normalize(dict(tags=tags, natural_language='', negative_candidates=[], uncertainties=[]), '')
+    formatted = variants(result, config()['profiles'])
+    return dict(result=result, variants={name: {'tags': version['tags']} for name, version in formatted.items()},
+                inference_seconds=None, total_seconds=None)
+
+
 def generate(body, manager):
     mode, instruction = body.get('mode'), body.get('instruction', '')
     if mode not in ('text', 'image') or not isinstance(instruction, str) or len(instruction) > 6000:
@@ -160,6 +206,12 @@ def generate(body, manager):
     instruction = instruction.strip()
     if mode == 'text' and not instruction:
         raise ValueError('文章を入力してください。')
+    engine = body.get('engine', 'bonsai') if mode == 'image' else 'bonsai'
+    if engine == 'wd14':
+        return wd14_prompt(body)
+    if engine not in ('bonsai', 'hybrid'):
+        raise ValueError('解析方式が不正です。')
+    evidence = tagger.evidence(body) if engine == 'hybrid' else []
     image = None
     if mode == 'image':
         try:
@@ -168,21 +220,46 @@ def generate(body, manager):
         except ValueError as exc:
             raise ValueError('PNG / JPEG / WebPの有効な画像（8 MiB以内）を選んでください。') from exc
     system = SYSTEM.read_text(encoding='utf-8')
-    prompt = f'Input mode: {mode}\nProduction instructions:\n{instruction or "(No changes requested.)"}'
-    options = dict(max_tokens=1700, response_schema=('anima_prompt', SCHEMA))
+    prompt = f'Input mode: {mode}\n'
+    if engine == 'hybrid':
+        system += '\n' + CONFIG.with_suffix('.wd14.txt').read_text(encoding='utf-8')
+        prompt += 'WD14 source observations (JSON data):\n' + json.dumps(evidence, ensure_ascii=False) + '\n'
+    prompt += f'Production instructions:\n{instruction or "(No changes requested.)"}'
+    options = dict(max_tokens=1700, response_schema=('anima_prompt', HYBRID_SCHEMA if engine == 'hybrid' else SCHEMA))
     try:
         completed = (complete_text(manager, prompt, system, **options) if image is None
                      else complete_image(manager, prompt, system, image, **options))
     except (RuntimeError, URLError, TimeoutError) as exc:
         return Response({'error': 'Bonsaiの推論に失敗しました。Runtime状態を確認して再試行してください。'
                                   + f' ({exc})'}, 502)
-    result = normalize(parse_output(completed['output']), instruction)
-    return dict(result=result, variants=variants(result, config()['profiles']),
+    if engine == 'hybrid':
+        try:
+            raw = json.loads(completed['output'])
+            removals = raw.pop('identity_removals')
+            result = parse_output(json.dumps(raw))
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise ValueError('BonsaiのWD14併用出力が不正です。') from exc
+        exact = identity_tags(result, evidence, removals, instruction)
+        result = normalize(result, instruction)
+        for tag in result['tags']:
+            approved = next((item for item in exact if item['kind'] == tag['kind'] and
+                             normal_tag(item['text']) == normal_tag(tag['text'])), None)
+            if approved:
+                tag['text'] = approved['text']
+    else:
+        result = normalize(parse_output(completed['output']), instruction)
+    formatted = variants(result, config()['profiles'])
+    if engine == 'hybrid' and exact:
+        prefix = ', '.join(row['text'] for row in exact)
+        for version in formatted.values():
+            version['natural']['positive'] = prefix + '. ' + version['natural']['positive']
+    return dict(result=result, variants=formatted,
                 inference_seconds=completed['inference_seconds'], total_seconds=completed['total_seconds'])
 
 
 def routes(context):
     return [
-        Route('GET', '/api/anima_prompt', lambda b, p: config()),
+        Route('GET', '/api/anima_prompt', lambda b, p: public_config()),
+        Route('POST', '/api/anima_prompt/detect', lambda b, p: tagger.detect(b, POLICY, config()['tagger']), 12_000_000),
         Route('POST', '/api/anima_prompt', lambda b, p: generate(b, context.runtime), 12_000_000),
     ]

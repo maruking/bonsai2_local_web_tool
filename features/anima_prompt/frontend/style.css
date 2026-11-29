@@ -24,3 +24,20 @@
 .anima-result textarea { background: #f8faf8; margin-bottom: 16px; }
 .anima-output-header label { font-size: 1.05rem; }
 @media (max-width: 640px) { .anima-options { grid-template-columns: 1fr; gap: 0; } }
+.anima-card .anima-engine { display: grid; gap: 4px; margin: 16px 0 20px; }
+.anima-engine legend { margin-bottom: 8px; color: #515d53; font-weight: 600; }
+.anima-card .anima-engine label { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-weight: 400; cursor: pointer; }
+.anima-engine input { width: 21px; height: 21px; margin: 0; accent-color: #284936; }
+.anima-card .anima-tagger { border-top: 1px solid #d9e0d9; padding: 18px 0; }
+.anima-threshold { margin-top: 14px; }
+.anima-threshold > div, .anima-resource { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.anima-threshold output, .anima-resource output { font-variant-numeric: tabular-nums; font-weight: 600; }
+.anima-threshold input { display: block; width: 100%; height: 28px; margin: 5px 0; accent-color: #284936; cursor: pointer; }
+.anima-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.anima-card .anima-presets button { border-color: #cfd7cf; padding: 4px 14px; }
+.anima-resource { border-top: 1px solid #d9e0d9; margin-top: 16px; padding: 12px 0 0; }
+.anima-resource span { color: #515d53; }
+#anima-tag-review { padding: 8px 0 16px; }
+#anima-identity { display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+#anima-identity label { font-weight: 400; }
+#anima-general-tags { overflow-wrap: anywhere; }
