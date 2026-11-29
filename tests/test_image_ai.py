@@ -2,7 +2,11 @@
 import base64, io, json, time, urllib.request
 from pathlib import Path
 from PIL import Image, ImageDraw
-P=Path(__file__).resolve().parents[1];ROOT=P.parents[1];checks={}
+P=Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0,str(P/'webui'))
+from backend.services.storage import storage
+ROOT=storage.root('model_runtime');checks={}
 def api(path,body=None):
     req=urllib.request.Request('http://127.0.0.1:8765'+path,None if body is None else json.dumps(body).encode(),{'Content-Type':'application/json'})
     with urllib.request.urlopen(req,timeout=120) as r:return json.load(r)

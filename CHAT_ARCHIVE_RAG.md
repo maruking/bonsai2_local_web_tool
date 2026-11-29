@@ -47,7 +47,7 @@ VectorProvider Protocolのみ用意。Vector、Hybrid、品質/速度/VRAM比較
 
 Stage 6時点では実Archive品質は未評価だった。B-12で選定Markdown 10件を実測したが、大規模性能、類義語・表記ゆれ全般、日本語自然文の意味検索品質の保証はまだない。返却件数はboundedだがsubstring scanやChat集約コストは件数に比例する。Source/Chunkの旧版全文は保存せず、過去回答のcitation snapshotを保持する。自動cleanupなし。
 
-検証・互換性・DB rollbackは[Stage 6報告](ARCHITECTURE_MIGRATION_STAGE_6.md)を参照。
+旧移行時の検証とDB復旧手順はGit履歴に保存されています。
 
 ## B-12 実データ評価
 

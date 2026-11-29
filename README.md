@@ -1,6 +1,6 @@
-# MARU Local AI Workbench — Bonsai 2 / RTX 4090
+# MARU Local AI Workbench — Bonsai 2.5 / RTX 4090
 
-配置先は **C:\Users\maruk\Models\Bonsai-demo** に統一しました。旧Dドライブのパスは使用しません。
+アプリ配置先は **W:\AI\apps\bonsai2-web** です。モデル・Runtime・共有データの場所は config/storage/locations.json で設定します。
 現在の共有GPU向け運用は、下記Web UI起動後にBonsaiを必要時だけロードする方式です。
 測定結果と用途ごとの評価は [REPORT.md](REPORT.md)、生データは `results/` にあります。
 
@@ -53,8 +53,7 @@ UIからStartするか最初のWeb UI送信で再ロードしてください。8
 `status_poll_seconds` は通常5のまま使ってください。
 
 Web UIは独立したPython 3.12専用venvを使用します。バージョン `1.4.0`。画像用Pillow、WD14用NumPy/ONNX Runtime CPUはこのvenv内だけに追加しています。
-インストール先 `projects/bonsai2-poc/webui/`。履歴は `projects/bonsai2-poc/data/chats.sqlite3`、
-HTTPアクセスログは同じ`data`配下です。Cloud同期・CDN・外部API設定はありません。
+アプリは新Rootの webui/、現行の履歴は共有データの maru_workbench.db に保存します。旧 chats.sqlite3 は保全しています。HTTPアクセスログはアプリの data/ にあります。Cloud同期・CDN・外部API設定はありません。
 4プリセットは [`config/presets.json`](config/presets.json) にあり、General / Coding /
 ComfyUI Prompt / Tower Manager Test を切り替えられます。
 Temperature、Top P、max tokensは画面から変更可能。会話履歴は再起動後も残ります。
@@ -77,16 +76,10 @@ Web UI試験結果は `results/webui-integration.json` と `results/idle-unload-
 
 ## 配置
 
-```text
-C:\Users\maruk\Models\Bonsai-demo\
-  Ternary-Bonsai-2-27B-PTQ1_0.gguf   ← maru配置済み、移動・変更なし
-  runtimes\llama.cpp\prism-b10709-9a9394a-cuda13.3\
-  projects\bonsai2-poc\
-    README.md / REPORT.md / start_bonsai2.bat
-    config\ / scripts\ / tests\ / results\ / sources\ / .venv\
-  logs\
-  benchmarks\                         ← 結果の実保存先はprojectのresults
-```
+- アプリ、ジョブ資産、出力、実行記録: W:\AI\apps\bonsai2-web
+- GGUF、Runtime、Vision、WD14 SwinV2: C:\Users\maruk\Models\Bonsai-demo
+- 共有SQLite、Character・Prompt資産: 上記の data/。共有バックアップと推論ログ: backups/ と logs/。
+- EVA02は既存の外部モデルディレクトリを参照します。
 
 ## 起動・停止
 
@@ -94,7 +87,7 @@ C:\Users\maruk\Models\Bonsai-demo\
 または PowerShell で:
 
 ```powershell
-cd C:\Users\maruk\Models\Bonsai-demo\projects\bonsai2-poc
+cd W:\AI\apps\bonsai2-web
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_bonsai2.ps1
 Invoke-RestMethod http://127.0.0.1:8080/health
 Invoke-RestMethod http://127.0.0.1:8080/v1/models
@@ -102,7 +95,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\stop_bonsai2.p
 ```
 
 実行ポリシー指定はこのプロセス限りです。OS設定は変更しません。
-起動時にモデル・RTX 4090・CUDA runtime・ポートを確認し、65/65層GPU offloadをログで検証します。
+起動時にモデル・RTX 4090・CUDA runtime・ポートを確認し、Bonsai 2.5の66/66層GPU offloadをログで検証します。
 8080が使用中なら停止し、既存プロセスは終了しません。停止スクリプトは保存したPID・実行ファイル・開始時刻が一致する自分のサーバーのみを停止します。
 起動失敗時はログとGPUプロセス一覧を保存。OOM時にもcontextやoffloadを自動縮小しません。
 

@@ -7,14 +7,15 @@ import sys
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
-BACKUP = PROJECT.parents[1] / 'backups/phase-a-4-20260924-204348'
 sys.path.insert(0, str(PROJECT / 'webui'))
+from backend.services.storage import storage
+BACKUP = storage.root('backup') / 'phase-a-4-20260924-204348'
 from backend.services.storage import storage
 
 
 def main():
     old = sqlite3.connect((BACKUP / 'maru_workbench.db').as_uri() + '?mode=ro', uri=True)
-    live = sqlite3.connect((PROJECT.parents[1] / 'data/maru_workbench.db').as_uri() + '?mode=ro', uri=True)
+    live = sqlite3.connect((storage.root('shared_data') / 'maru_workbench.db').as_uri() + '?mode=ro', uri=True)
     tables = [r[0] for r in old.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
     result = {'tables': {}, 'model_sources': {}, 'workflow_sources': {}}
     for table in tables:

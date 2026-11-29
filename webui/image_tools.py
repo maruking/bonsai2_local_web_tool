@@ -8,7 +8,7 @@ from backend.services import uploads
 from backend.services.assets import for_legacy
 ASSET_DB=storage.root("shared_data")/"maru_workbench.db"
 PROJECT=Path(__file__).resolve().parents[1]
-ROOT=PROJECT.parents[1]
+ROOT=storage.root('model_runtime')
 DATA=storage.root('image_tools')
 LOCK=threading.RLock()
 CONFIG=FeatureConfig('image_tools',legacy='utilities.json',keys=('max_upload_bytes', 'max_input_pixels', 'max_output_pixels', 'max_batch', 'storage_limit_bytes', 'gpu_free_floor_mib', 'upscalers', 'background_models'))

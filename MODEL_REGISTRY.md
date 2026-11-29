@@ -12,7 +12,7 @@ Modelファイルの正本はFilesystem。既存Maintenance Scannerが一覧・W
 
 既存PowerShellの拡張は、StorageCodeを含む複数root、指定出力先、UTF-8 stdout、同サイズ候補のSHA256比較、現在のhash cacheをregistry CSVへ反映する点。Workflow usageは従来の大文字小文字を区別しないfilename一致・一致行数という意味を保ち、資料をModelごとに読み直す方式から資料ごとに一度読む方式へ改善した。ハッシュは.NET標準機能を使用し、新packageはない。従来の引数とCLI入口は維持。CLI configの `storage_catalog_path` がWorkbenchのStorage設定を参照するため、サーバー未起動でも同じ設定で実行できる。その設定ファイルがない場合はCLI config内のroot設定へfallbackする。
 
-Workbenchの各実行は `data/model_registry/runs/<run-id>/` にConfig snapshot・ログ・CSVを分離保存する。元のCLI reportsは上書きしない。前回runと既存CLI CSVをseedとしてコピーし、変更のないhashを再利用する。CLIの更新済み参照履歴も次回取込のseedになる。Maintenance config自体のArchive閾値とPinned/Status判定は既存のものを使用する。適用差分は `scripts/model_maintenance_integration.patch`、適用前一式はPhase A-4 backupに保管する。差分はcontextなし形式で、必要時はMaintenance rootで `git apply --unidiff-zero --ignore-whitespace` を使用する（現在の環境には適用済みなので二重適用しない）。
+Workbenchの各実行は `data/model_registry/runs/<run-id>/` にConfig snapshot・ログ・CSVを分離保存する。元のCLI reportsは上書きしない。前回runと既存CLI CSVをseedとしてコピーし、変更のないhashを再利用する。CLIの更新済み参照履歴も次回取込のseedになる。Maintenance config自体のArchive閾値とPinned/Status判定は既存のものを使用する。外部Maintenanceへの適用差分はGit履歴、適用前一式はPhase A-4 backupを参照。
 
 ## Quick Refresh / Full Maintenance
 
@@ -58,6 +58,6 @@ Overview、Models、Directory Tree、Duplicates、Archive Candidates、Maintenan
 
 小さな2ファイルの隔離テストで2件目にIOExceptionを注入し、1件目cache保持、従来report保持、再実行で1件目hash省略・2件目計算、重複report完成、原本保持を確認。実ModelハッシュとFull Maintenanceは再実行していない。
 
-適用済み差分: scripts/model_hash_recovery.patch（model_maintenance_integration.patchの後に適用する差分）。修正前backup: C:\Users\maruk\Models\Bonsai-demo\backups\model-hash-recovery-20260925-052814\scan_duplicates.ps1。
+適用済み差分はGit履歴を参照。修正前backup: C:\Users\maruk\Models\Bonsai-demo\backups\model-hash-recovery-20260925-052814\scan_duplicates.ps1。
 
 ★maru Z:\modelsとエラー対象ファイルへアクセスできることを確認し、共有先PCが処理中にスリープしない状態で、ComfyUI終了後に既存run_model_maintenance.batを再実行してください。今回未保存だった分は再計算になりますが、修正後の完了分は以後の再実行で再利用できます。

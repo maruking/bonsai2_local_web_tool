@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from backend.core.config import PROJECT
+from backend.services.storage import storage
 from backend.public.workbench import complete_image
 from backend.services import wd14
 from .normalization import FIELDS, parse_analysis
@@ -19,9 +20,9 @@ class Engines:
 
     def availability(self):
         cfg = self.workbench_config()
-        model = PROJECT.parents[1]/cfg['wd14_directory']
+        model = storage.root('model_runtime')/cfg['wd14_directory']
         wd = wd14.available(model)
-        projector = (PROJECT.parents[1]/cfg['projector']).is_file()
+        projector = (storage.root('model_runtime')/cfg['projector']).is_file()
         active = self.runtime.active()
         return [dict(id='wd14',name='WD14',status='AVAILABLE' if wd else 'UNAVAILABLE',resource='CPU / ONNX',reason='' if wd else 'Existing WD14 files/runtime unavailable'),
                 dict(id='joycaption',name='JoyCaption',status='NOT_CONFIGURED',resource='Not configured',reason=self.settings()['joycaption']['reason']),
@@ -31,7 +32,7 @@ class Engines:
     def run(self, engine, path, options):
         if engine=='wd14':
             cfg = self.workbench_config()
-            raw = wd14.run(path, PROJECT.parents[1]/cfg['wd14_directory'],
+            raw = wd14.run(path, storage.root('model_runtime')/cfg['wd14_directory'],
                            timeout=self.settings()['wd14_timeout_seconds'])
             selected = {}
             for name, category, threshold in [('general',0,options['general_threshold']),('character',4,options['character_threshold']),('rating',9,0),('copyright',3,options['general_threshold'])]:

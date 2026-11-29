@@ -54,7 +54,7 @@ features/<id>/frontend/         entry.js / service.js / view.html / style.css
 
 `GET /api/features` は検証結果とmetadata、enabled/disabled/invalid、operationごとのruntime可用性を返す。`config/features.json` に例として `{"video_prompt": false}` を設定すると、そのFeatureのAPIは登録されず404になる。DB・Assetsは削除しない。Bonsai OFFはdisabledを意味しない。Analyzeのruntime_unavailableとCPU閲覧/編集のavailableを区別する。推論要求のAuto Loadは既存どおり。
 
-Manifest fieldの一覧・契約・互換aliasは `ARCHITECTURE_MIGRATION_STAGE_0_2.md` を参照。`page_route` は `#` を付けたhash routeに対応する。例: `/video-prompt` → `#/video-prompt`。深いHTTP pathのfallbackは追加していない。
+Manifest fieldと制約は webui/backend/core/registry.py、互換aliasは webui/backend/transport/alias.py を参照。`page_route` は `#` を付けたhash routeに対応する。例: `/video-prompt` → `#/video-prompt`。深いHTTP pathのfallbackは追加していない。
 
 ## Dependency / Compatibility
 
@@ -84,11 +84,11 @@ Image → Video Promptは画像観察→編集可能Motion Plan→JSON presetに
 - Stage 5完了: 共通Runtime lease/Job Queue/worker/telemetry。
 - Stage 6完了: Search Provider、Chat共有DB統合、Archive RAG、不要adapter削除と残存分類。
 
-Stage 6移行後、Phase A-3でWorkflow Library、Phase A-4でModel Registryを追加。Phase Bには進んでいない。移行経緯は `architecture-plan.md`、Baselineは `MIGRATION_BASELINE.md`、Workflow運用は [WORKFLOW_LIBRARY.md](WORKFLOW_LIBRARY.md)。
+Stage 6移行後、Phase A-3でWorkflow Library、Phase A-4でModel Registryを追加。Workflow運用は [WORKFLOW_LIBRARY.md](WORKFLOW_LIBRARY.md)。
 
 ## Stage 3 Frontend contract（2026-09-24）
 
-詳細と試験結果は [ARCHITECTURE_MIGRATION_STAGE_3.md](ARCHITECTURE_MIGRATION_STAGE_3.md)。全7 Featureを移行済み。旧classic script、固定tab DOM、window.openMaruLibrary / maruStudio / maruUploadは除去。
+全7 Featureを移行済み。旧classic script、固定tab DOM、window.openMaruLibrary / maruStudio / maruUploadは除去。
 
 - index.html: Shell、Navigation container、Feature root、共通Status、Notification/Dialog rootのみ。
 - Feature公開API: `mount(context)`, `unmount()`, `canLeave()`, `saveDraft()`。新Featureはこの契約を守る。
@@ -118,7 +118,7 @@ Frontend controllerには既存DOM生成ロジックを残し、機能を全面�
 
 Asset公開情報はid/root_id/relative_path/hash/MIME/dimensions/created/source/role/kind/status。絶対path・connectionをDTOに含めない。原本を上書きせず、新しいPreview/Inference input等はderivedとして別IDで保持する。pending/ready/failedとintent journalを持ち、不整合検出はread-only。CharacterのORIGINAL/SYNTHETIC/SHEETはCharacter所有の分類であり技術的kindとは別。
 
-設定はLibrary候補・Image Tools・Downloaderを `config/features/` へ移行済み。utilities.jsonを残して互換readし、新ファイルが優先する。settings.json（Core/Runtime/Chat）、workbench.json、Chat/Prompt/Video presetsは所有者を明示して既存配置を保持する。詳細・負債・検証・rollbackは `ARCHITECTURE_MIGRATION_STAGE_4.md`。
+設定はLibrary候補・Image Tools・Downloaderを `config/features/` へ移行済み。utilities.jsonを残して互換readし、新ファイルが優先する。settings.json（Core/Runtime/Chat）、workbench.json、Chat/Prompt/Video presetsは所有者を明示して既存配置を保持する。
 
 
 ## Stage 5 Runtime / Jobs contract（2026-09-24）
@@ -129,7 +129,7 @@ jobs/job_events/job_outputsとasset_storage_rootsを共有DBへ明示migration�
 
 05 SYSTEMに独立Jobs/Runtime Feature、ShellにJob数リンク。Studio・Image Tools・Character/Video Analyze・DownloaderはJob投入後に画面移動でき、永続IDで復元する。Chatは同期UX＋内部Lease。旧同期APIは互換入口として維持。中央index.html変更なし。
 
-WDDMのdesktop分類、GPU推定値、cooperative cancel等の実用上の制限と全試験・backup/rollbackは[Stage 5報告](ARCHITECTURE_MIGRATION_STAGE_5.md)を参照。
+GPU実行判定には空きVRAM、処理の使用量推定、安全マージンを使います。WDDMの外部プロセス情報は診断用です。
 
 
 ## Stage 6 Search / Knowledge contract（2026-09-24）
@@ -140,7 +140,7 @@ WDDMのdesktop分類、GPU推定値、cooperative cancel等の実用上の制限
 
 Chatは承認済み明示移行で29 chats / 56 messagesの全列・IDをコピーした。通常のRepository接続先は共有DBのみ。旧DBの変更・削除・二重書込みなし。Chat単独rollback手順はStage 6報告を参照。
 
-詳細: [Stage 6実施報告](ARCHITECTURE_MIGRATION_STAGE_6.md)、[Archive運用説明](CHAT_ARCHIVE_RAG.md)。可用な文章embedding構成は見つからず、VectorProvider契約のみ。実際のMarkdown Archiveは検証時点で空。既存Chatと合成資料の試験結果を実Archive品質と混同しない。
+詳細: [Archive運用説明](CHAT_ARCHIVE_RAG.md)。可用な文章embedding構成は見つからず、VectorProvider契約のみ。実際のMarkdown Archiveは検証時点で空。既存Chatと合成資料の試験結果を実Archive品質と混同しない。
 
 ## Phase A-3 Workflow Library（2026-09-24）
 

@@ -1,6 +1,7 @@
 ﻿$ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
-$root = (Resolve-Path (Join-Path $project '..\..')).Path
+$locations = Get-Content (Join-Path $project 'config/storage/locations.json') -Raw | ConvertFrom-Json
+$root = (Resolve-Path -LiteralPath $locations.model_runtime_root).Path
 $bench = Join-Path $root 'runtimes\llama.cpp\prism-b10709-9a9394a-cuda13.3\llama-bench.exe'
 $model = Join-Path $root 'Ternary-Bonsai-2-27B-PTQ1_0.gguf'
 $profiles = @(

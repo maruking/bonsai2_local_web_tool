@@ -51,7 +51,7 @@ Workflow ownerの公開serviceからModel参照を取得し、Model-owned relati
 
 初期検証時のUTF-8取込失敗、改善前usage処理の取消、ユーザー指示による最終Full取消は履歴として保持。実データFullは途中で停止したため、重複・Archive判定は未検証。直近のadapter（scan_status取込・新しいCLI CSV優先）とGlobal Search snippet修正はサーバー再起動後に有効になる。再起動＋Quickの一括操作が自動承認レビューで拒否されたため、追加実行せず停止した。
 
-仕様・制限・rollback: [MODEL_REGISTRY.md](MODEL_REGISTRY.md)。開始前backupはC:\Users\maruk\Models\Bonsai-demo\backups\phase-a-4-20260924-204348、復元基準はPhase A-3 commit 0415179。外部Maintenance修正の再現用diffはscripts/model_maintenance_integration.patch。Phase Bには進めない。
+仕様・制限・rollback: [MODEL_REGISTRY.md](MODEL_REGISTRY.md)。開始前backupはC:\Users\maruk\Models\Bonsai-demo\backups\phase-a-4-20260924-204348、復元基準はPhase A-3 commit 0415179。外部Maintenance修正の再現用diffはGit履歴。Phase Bには進めない。
 
 ### 最終報告（ユーザー指示により実データSHA-256工程をスキップ）
 
@@ -104,7 +104,7 @@ SQLite永続Jobと共通Runtime Lease、bounded worker、GPU admission、Cancel/
 
 Stage 5障害/拡張試験19件とJob復元JS試験が通過。実Workbenchのcancel_requested→cancelled、停止/再起動→interruptedを確認。Chat推論中のstatus最大約26.5 ms、Lease count=1。実WD14 CPU・Vision・Video・画像20枚ZIPが通過。外部llama利用でidle延長後、Auto Unloadで所有process終了・GPU-wide 7,305 MiB減少。15分設定へ復元。
 
-旧業務行すべてとbackup内545ファイルの一致、FK/integrity、Asset audit異常0を確認。実ブラウザーで全画面、Vision処理中の移動、Image Jobの再読込復元を確認。WDDMのdesktop分類などの制限、試験範囲、rollbackは[Stage 5報告](ARCHITECTURE_MIGRATION_STAGE_5.md)。以下は過去段階の履歴。
+旧業務行すべてとbackup内545ファイルの一致、FK/integrity、Asset audit異常0を確認。実ブラウザーで全画面、Vision処理中の移動、Image Jobの再読込復元を確認。WDDMのdesktop分類などの制限、試験範囲、rollbackはGit履歴。以下は過去段階の履歴。
 
 
 ## Architecture Migration Stage 3 — 2026-09-24
@@ -113,7 +113,7 @@ Frontend Shell / Registry Navigation / native ES Modulesへの移行を実施。
 
 新規テスト: Node標準runner 6件、Python frontend architecture 4件。既存Registry 11件、Video 6件、Character、Utilities、v1.3 regressionが通過。実ブラウザで20往復のリソース安定、中央変更なしの仮Feature、disabledと障害隔離を確認。CPU Resize/WD14はBonsai OFF、ChatはAuto LoadしてSTAGE3 OKを返答。1分の試験設定でAuto Unload・6,539 MiB解放を確認後、15分に復元した。
 
-詳細: [ARCHITECTURE_MIGRATION_STAGE_3.md](ARCHITECTURE_MIGRATION_STAGE_3.md)。Stage 4以降には進めていない。以下はPhase A/A-2当時の実装・検証履歴。
+詳細: Git履歴。Stage 4以降には進めていない。以下はPhase A/A-2当時の実装・検証履歴。
 
 
 ## Phase A-2 — 2026-09-24
@@ -153,7 +153,7 @@ Phase A/A-2の業務処理・Frontend・DB schemaを維持し、Feature Registry
 
 今回の検証で追加した会話とQA用Video Promptは移行報告に列挙。ユーザーの既存レコードは上書きしていない。Instagram実サイトのdownload成功は今回主張しない。
 
-Stage 3以降には進んでいない。実装・テスト・互換負債・rollbackの詳細はARCHITECTURE_MIGRATION_STAGE_0_2.md、移行前はMIGRATION_BASELINE.md。
+Stage 3以降には進んでいない。実装・テスト・互換負債・rollbackの詳細はGit履歴。
 
 
 ## Architecture Migration Stage 4 — 2026-09-24
@@ -164,7 +164,7 @@ Stage 4成功。既存の業務機能・Frontendを維持し、Prompt/Character/
 
 17件のStage 4隔離試験でMigration rollback/recovery、Asset途中失敗検出、Prompt同時更新競合、Character LOCK/public API、別Chat DB、Feature拡張fixtureを検証。旧機能回帰と7 Feature UIも通過。実Auto Unloadは6519 MiBを解放（GPU全体の差分、専用process測定ではない）。初回Unload試験は他試験の停止操作と競合したため除外し、単独再試験で通過。15分設定へ復元済み。
 
-詳細・backup/rollback・残るadapterは `ARCHITECTURE_MIGRATION_STAGE_4.md`。Stage 5以降は未着手。
+詳細・backup/rollback・残るadapterは Git履歴。Stage 5以降は未着手。
 
 
 ## Architecture Migration Stage 6 — 2026-09-24（最新状態）
@@ -175,6 +175,6 @@ Search ProviderとGlobal Search、Prompt/Character/Chatのbounded SQL・paginati
 
 指定先 C:\Users\maruk\Documents\ai_doc は空。30件の内部Chatと別フォルダーの合成Markdownで基盤を検証した。実資料での検索品質は未評価。文章embeddingは未構成、追加package/model/vector DBなし。
 
-12件のStage 6隔離試験、既存Job 19・Data 17・Registry 11・Frontend Python 4 / Node 7・Video 6、Character/Library/Utilities/Downloader模擬試験、実Bonsai RAG/Chat/Vision/WD14、全11画面の表示を確認。既存業務行・755データファイルを保持し、FK違反0。詳細な制限・互換adapter分類・独立Chat rollbackはARCHITECTURE_MIGRATION_STAGE_6.md。
+12件のStage 6隔離試験、既存Job 19・Data 17・Registry 11・Frontend Python 4 / Node 7・Video 6、Character/Library/Utilities/Downloader模擬試験、実Bonsai RAG/Chat/Vision/WD14、全11画面の表示を確認。既存業務行・755データファイルを保持し、FK違反0。詳細な制限・互換adapter分類・独立Chat rollbackはGit履歴。
 
 Stage 0〜6の承認範囲は完了。LegacyServiceの業務実装移設、巨大データの索引性能、実Archive品質評価、ローカルVectorは残る保守課題。Workflow Library / Model Registry / ComfyUI Workflow Analyzer / Generation QA / Multi Captionには進んでいない。

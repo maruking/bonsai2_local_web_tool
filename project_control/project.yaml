@@ -4,12 +4,12 @@ project:
   description: Local AI Workbench and Phase C development
   status: ACTIVE
 root:
-  path: C:\Users\maruk\Models\Bonsai-demo\projects\bonsai2-poc
+  path: W:\AI\apps\bonsai2-web
 repository:
   type: git
-  branch: codex/phase-b-11-prompt-dialects
-  remote_name: ''
-  remote_url: ''
+  branch: main
+  remote_name: origin
+  remote_url: https://github.com/maruking/bonsai2_local_web_tool.git
 actors:
   owner:
   - MARU

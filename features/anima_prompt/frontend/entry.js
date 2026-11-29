@@ -1,10 +1,12 @@
 import {copy} from '/frontend/shared/clipboard.js';
 import {defineFeature} from '/frontend/shell/lifecycle.js';
+import {createService} from './service.js';
 
 export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context => {
   const {root, scope, api} = context;
   const field = name => root.querySelector('#anima-' + name);
-  const config = await api('/api/anima_prompt');
+  const service = createService(api);
+  const config = await service.settings();
   const checkpoint = field('checkpoint'), format = field('format');
   const instruction = field('instruction'), preview = field('preview');
   const output = {positive: field('positive'), negative: field('negative')};
@@ -213,7 +215,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
   async function detectTags() {
     if (detection) return;
     notice('WD14でタグを検出中…');
-    detection = await api('/api/anima_prompt/detect', {image, model: model.value});
+    detection = await service.detect(image, model.value);
     accepted = new Set();
     showDetection();
   }
@@ -267,7 +269,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
       }
       notice(cpu ? 'WD14タグを整形中…' : 'Bonsai 2.5で生成中…');
       try {
-        result = await api('/api/anima_prompt', payload);
+        result = await service.generate(payload);
         displayed = '';
         drafts = {};
         render();

@@ -40,7 +40,7 @@ def main():
         raise RuntimeError("Expected 5–20 raw Markdown sources")
     database = DatabaseFactory(storage.root("shared_data") / "maru_workbench.db")
     MigrationRunner(database, discover(PROJECT, shared=True, database="shared")).require_current()
-    backup = PROJECT.parents[1] / "backups" / ("b12-improvement-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".db")
+    backup = storage.root("backup") / ("b12-improvement-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".db")
     backup.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(database.path) as source, sqlite3.connect(backup) as destination:
         source.backup(destination)

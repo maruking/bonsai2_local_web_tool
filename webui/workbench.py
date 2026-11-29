@@ -24,7 +24,7 @@ from backend.services.assets import for_legacy
 ASSET_DB=storage.root("shared_data")/"maru_workbench.db"
 
 PROJECT = Path(__file__).resolve().parents[1]
-ROOT = PROJECT.parents[1]
+ROOT = storage.root('model_runtime')
 JOBS = storage.root('jobs')
 LOCK = threading.RLock()
 TEXT_EXTENSIONS = {'.txt', '.md', '.json', '.csv', '.py', '.gd', '.js', '.ts', '.ps1', '.bat', '.yaml', '.yml', '.toml', '.log'}

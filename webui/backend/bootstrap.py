@@ -63,9 +63,10 @@ def build_application(*, runtime=None, registry=None, initialize=True):
     settings.config()
     settings.DATA.mkdir(parents=True, exist_ok=True)
     settings.RESULTS.mkdir(parents=True, exist_ok=True)
+    from backend.services.storage import storage
     def projector():
         cfg = json.loads((settings.PROJECT / 'config/workbench.json').read_text(encoding='utf-8'))
-        return settings.PROJECT.parents[1] / cfg['projector']
+        return storage.root('model_runtime') / cfg['projector']
     runtime = runtime or Manager(settings.config, projector)
     repository = ChatRepository(DatabaseFactory(settings.DB).connect)
     if initialize:

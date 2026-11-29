@@ -5,7 +5,8 @@
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
-$root = (Resolve-Path (Join-Path $project '..\..')).Path
+$locations = Get-Content (Join-Path $project 'config/storage/locations.json') -Raw | ConvertFrom-Json
+$root = (Resolve-Path -LiteralPath $locations.model_runtime_root).Path
 $cfg = Get-Content (Join-Path $project 'config\baseline.json') -Raw | ConvertFrom-Json
 if ($Context -eq 0) { $Context = [int]$cfg.context }
 if ($Context -eq 262144 -and !$StressTest) { throw '262K requires explicit -StressTest.' }
@@ -20,7 +21,7 @@ $devices = & $runtime --list-devices 2>&1
 if ($LASTEXITCODE -ne 0 -or ($devices -join '') -notmatch 'CUDA0.*RTX 4090') { throw "CUDA runtime unavailable: $devices" }
 $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
 if ($listeners | Where-Object Port -eq $cfg.port) { throw "Port $($cfg.port) is occupied; no process was stopped." }
-$logdir = Join-Path $root 'logs'
+$logdir = Join-Path $locations.shared_root 'logs'
 New-Item -ItemType Directory -Force -Path $logdir | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $stdout = Join-Path $logdir "$stamp-ctx$Context.stdout.log"

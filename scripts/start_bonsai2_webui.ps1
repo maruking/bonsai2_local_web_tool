@@ -3,7 +3,8 @@ $project = Split-Path $PSScriptRoot -Parent
 $settings = Get-Content (Join-Path $project 'config\settings.json') -Raw | ConvertFrom-Json
 if ($settings.webui_host -ne '127.0.0.1' -or $settings.webui_port -ne 8765) { throw 'Web UI must use 127.0.0.1:8765 in this launcher.' }
 $baseline = Get-Content (Join-Path $project 'config\baseline.json') -Raw | ConvertFrom-Json
-$model = (Resolve-Path (Join-Path $project '..\..')).Path | Join-Path -ChildPath $baseline.model
+$locations = Get-Content (Join-Path $project 'config/storage/locations.json') -Raw | ConvertFrom-Json
+$model = (Resolve-Path -LiteralPath $locations.model_runtime_root).Path | Join-Path -ChildPath $baseline.model
 if (!(Test-Path -LiteralPath $model -PathType Leaf)) { throw 'モデルを配置してください' }
 $python = Join-Path $project '.venv\Scripts\python.exe'
 if (!(Test-Path $python)) { throw 'Dedicated Python venv missing. Run scripts\setup_tests.ps1.' }

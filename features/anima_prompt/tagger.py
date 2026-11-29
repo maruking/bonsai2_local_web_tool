@@ -15,7 +15,7 @@ def model_path(profile):
     if 'directory' in profile:
         return Path(profile['directory'])
     settings = json.loads((PROJECT / 'config/workbench.json').read_text(encoding='utf-8'))
-    return PROJECT.parents[1] / settings['wd14_directory']
+    return storage.root('model_runtime') / settings['wd14_directory']
 
 
 def public_settings(settings):

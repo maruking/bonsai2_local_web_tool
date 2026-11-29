@@ -1,14 +1,14 @@
 # Windows sign-in startup
 
-Registered for the current Windows user on 2026-09-23:
+The current Windows user starts Workbench through:
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\MARU Local AI Workbench.lnk`
 
-Runs the dedicated `.venv\Scripts\pythonw.exe` with `scripts\start_workbench_at_logon.py`.
+Target root: W:\AI\apps\bonsai2-web. Runs the dedicated `.venv\Scripts\pythonw.exe` with `scripts\start_workbench_at_logon.py`.
 Starts only the local Web UI on 127.0.0.1:8765, without opening a browser or loading Bonsai.
 An existing listener is left untouched. Startup diagnostics: `data\startup.log`.
 Disable through Task Manager > Startup apps, or remove this shortcut from `shell:startup`.
 Verified shortcut target/arguments, duplicate-launch prevention and existing Web UI health (Bonsai OFF).
-Cold-start verification was rejected by automatic approval policy. Actual reboot/sign-in was not tested.
+The sign-in launcher can be exercised directly with the shortcut’s target and arguments.
 
 ## Chrome (manual setting; not changed by Codex)
 

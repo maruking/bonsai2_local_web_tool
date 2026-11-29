@@ -1,7 +1,10 @@
 """Verify the sample saved by the browser workflow, without loading Bonsai."""
 import hashlib,json,urllib.request
 from pathlib import Path
-P=Path(__file__).resolve().parents[1];ROOT=P.parents[1]
+P=Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0,str(P/'webui'))
+from backend.services.storage import storage
 def api(path,body=None):
     req=urllib.request.Request('http://127.0.0.1:8765'+path,None if body is None else json.dumps(body).encode(),{'Content-Type':'application/json'})
     with urllib.request.urlopen(req,timeout=30) as r:return json.load(r)
@@ -9,7 +12,7 @@ before=api('/api/status');assert before['bonsai']=='OFF'
 records=api('/api/library',{'action':'search','query':'QA v1.3'})['records'];assert len(records)==1;r=records[0]
 assert r['model_type']=='Krea2' and r['model']=='' and r['text_encoders']==[]
 assert r['prompt'].endswith('User edit: retain generous white space.') and r['analysis'] and r['tags']
-folder=ROOT/'data/prompt_assets';source=next(a for a in r['assets'] if a['role']=='source_image')
+folder=storage.root('prompt_assets');source=next(a for a in r['assets'] if a['role']=='source_image')
 assert hashlib.sha256((folder/source['path']).read_bytes()).hexdigest()==r['metadata']['source_sha256']
 assert (folder/r['reference']).is_file()
 scores=next(a for a in r['assets'] if a['role']=='wd14_scores')
