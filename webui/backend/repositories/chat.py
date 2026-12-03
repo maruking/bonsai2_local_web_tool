@@ -83,6 +83,12 @@ class ChatRepository:
             con.execute('INSERT INTO chats(id,title,preset) VALUES(?,?,?)', (chat_id, '新しい会話', preset))
         return {'id': chat_id, 'title': '新しい会話', 'preset': preset}
 
+    def delete_anima_chat(self, chat_id):
+        with self.connect() as con:
+            deleted = con.execute('DELETE FROM chats WHERE id=? AND preset=?', (chat_id, ANIMA_PRESET))
+            if not deleted.rowcount:
+                raise ValueError('会話が見つかりません。')
+
     def list(self, limit=50, offset=0, query=''):
         search, params = '', []
         populated = """AND EXISTS (SELECT 1 FROM messages m

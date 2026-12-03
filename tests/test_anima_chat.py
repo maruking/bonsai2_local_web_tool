@@ -19,6 +19,25 @@ from features.anima_prompt.prompt_state import prompt_diff, same_reference_optio
 
 
 class AnimaChatTests(TestCase):
+    def test_delete_history_removes_messages_and_favorites_only_for_selected_anima_chat(self):
+        normal = self.normal.create('general')['id']
+        other = self.chat.create(ANIMA_PRESET)['id']
+        repo = self.chat.repository
+        repo.save_turn(self.id, '削除する会話', '回答', {})
+        repo.save_turn(other, '残す会話', '回答', {})
+        message_id = repo.get_chat(self.id)['messages'][-1]['id']
+        repo.set_favorite(self.id, message_id, True)
+
+        with self.assertRaises(ValueError):
+            repo.delete_anima_chat(normal)
+        repo.delete_anima_chat(self.id)
+
+        self.assertEqual([chat['id'] for chat in repo.list()], [other])
+        self.assertEqual(repo.favorites('', 0), [])
+        self.assertEqual(self.normal.get(normal)['id'], normal)
+        with self.connect() as con:
+            self.assertEqual(con.execute('SELECT COUNT(*) FROM messages WHERE chat_id=?', (self.id,)).fetchone()[0], 0)
+
     def setUp(self):
         self.model_resolver = self.enterContext(patch('backend.services.anima_models.resolve',
             return_value=dict(id='approved-fixture', label='Approved fixture')))

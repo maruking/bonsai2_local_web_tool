@@ -2,8 +2,24 @@
   "default_model": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
   "models": [
     {
+      "id": "Bonsai-2.5-27B-UC_0.gguf",
+      "label": "Bonsai 2.5 UC",
+      "gguf": "Bonsai-2.5-27B-UC_0.gguf",
+      "sha256": "f6b5f856c3981ff5ba1db1ce13cdf1ca85f2f701d26ce287e03983b659b681b4",
+      "runtime": "runtimes/llama.cpp/prism-b12178-03ec600-cuda12.4/llama-server.exe",
+      "verified": true,
+      "enabled": true,
+      "mtp": false,
+      "vision": true,
+      "projector": "vision/Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf",
+      "compatibility": "prism-b12178-anima-v1",
+      "estimated_vram_mb": 12288,
+      "offload_layers": 65,
+      "source_url": "https://huggingface.co/AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF"
+    },
+    {
       "id": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
-      "label": "Bonsai 2.5 27B (公式・標準)",
+      "label": "Bonsai 2.5 27B MTP (公式・標準)",
       "gguf": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
       "sha256": "e0fc5f3d47b9c926d52677d303b19df356a2376614b3e1cb9973865fc04ca431",
       "runtime": "runtimes/llama.cpp/prism-b12178-03ec600-cuda12.4/llama-server.exe",
@@ -15,6 +31,22 @@
       "compatibility": "prism-b12178-anima-v1",
       "estimated_vram_mb": 12288,
       "offload_layers": 66
+    },
+    {
+      "id": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+      "label": "Bonsai 2.5 27B 通常版 (公式・MTPなし)",
+      "gguf": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+      "sha256": "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe",
+      "runtime": "runtimes/llama.cpp/prism-b12178-03ec600-cuda12.4/llama-server.exe",
+      "verified": true,
+      "enabled": true,
+      "mtp": false,
+      "vision": true,
+      "projector": "vision/Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf",
+      "compatibility": "prism-b12178-anima-v1",
+      "estimated_vram_mb": 12288,
+      "offload_layers": 65,
+      "source_url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/blob/28a7093cc25bc151cc2b284c5570f12ce343fdcf/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf"
     }
   ]
 }

@@ -463,10 +463,15 @@ def routes(chat):
         service.repository.set_favorite(params[0], int(params[1]), body['selected'])
         return service.get(params[0])
 
+    def delete_chat(body, params):
+        service.repository.delete_anima_chat(params[0])
+        return {'ok': True}
+
     return [
         Route('GET', base + r'(?:\?([^#]*))?', history),
         Route('POST', base, lambda b, p: service.create(ANIMA_PRESET)),
         Route('GET', base + '/' + CHAT_ID, lambda b, p: service.get(p[0])),
+        Route('POST', base + '/' + CHAT_ID + '/delete', delete_chat),
         Route('POST', base + '/send', lambda b, p: service.generate({
             'chat_id': b.get('chat_id'), 'content': b.get('content'),
             'source_message_id': b.get('source_message_id'), 'checkpoint': b.get('checkpoint'),

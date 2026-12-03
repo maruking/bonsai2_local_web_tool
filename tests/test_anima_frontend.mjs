@@ -56,8 +56,8 @@ test('dictionary selection, source identity, format, Copy and explicit insertion
   } finally {globalThis.document=previous.document;if(previous.navigator)Object.defineProperty(globalThis,'navigator',previous.navigator);else delete globalThis.navigator;}
 });
 
-test('consultation tables, individual Copy, full alternatives and selected source remain independent',async()=>{
-  const previous={document:globalThis.document,Option:globalThis.Option,navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator')};
+test('consultation output and history deletion preserve the selected conversation scope',async()=>{
+  const previous={document:globalThis.document,Option:globalThis.Option,window:globalThis.window,navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator')};
   let copied;
   globalThis.document={createElement:tag=>new Element(tag)};
   globalThis.Option=class extends Element { constructor(label,value){super('option');this.textContent=label;this.value=value;} };
@@ -83,11 +83,16 @@ test('consultation tables, individual Copy, full alternatives and selected sourc
           {name:'魚眼',effect:'直線を曲げる | 広い空間\nを強調。',tags:'fisheye'}]}};
     const chat={id:'chat-id',messages:[message],active_prompt:{...main,message_id:2}};
     const sent=[];
+    const history=[{id:chat.id,title:'制作相談',updated_at:message.created_at},
+      {id:'keep',title:'残す会話',updated_at:message.created_at}];
+    field('chat-search').value='';
     const context={scope:{signal:{aborted:false}},operation:action=>action(),runtime:{refresh:()=>{}},
       api:async(path,payload)=>{
         if(path.endsWith('/send')){sent.push(payload);return {chat,meta:message.meta};}
+        if(path.endsWith('/chat-id/delete')){history.shift();return {ok:true};}
+        if(path.endsWith('/chat-id'))return chat;
         if(payload)return {id:'chat-id'};
-        return [];
+        return history;
       }};
     const controller=setupChat(context,field,{default_checkpoint:'base',profiles:{base:{label:'Base'}}});
     field('chat-input').value='制作相談';
@@ -114,8 +119,22 @@ test('consultation tables, individual Copy, full alternatives and selected sourc
     assert.equal(sent[1].source_message_id,2);assert.equal(sent[1].source_alternative,2);
     field('chat-new').onclick();assert.equal(controller.currentId(),undefined);
     assert.equal(field('chat-messages').children.length,0);
+    const list=field('chat-list');
+    const [selected, other]=list.children;
+    await selected.children[0].onclick();
+    assert.equal(selected.dataset.selected,'true');
+    assert.equal(other.dataset.selected,'false');
+    globalThis.window={confirm:()=>false};
+    await selected.children[2].onclick();
+    assert.equal(history.length,2);
+    globalThis.window.confirm=()=>true;
+    await selected.children[2].onclick();
+    assert.equal(controller.currentId(),undefined);
+    assert.deepEqual(list.children.map(row=>row.dataset.historyId),['keep']);
+    assert.equal(field('chat-messages').children.length,0);
   } finally {
     globalThis.document=previous.document;globalThis.Option=previous.Option;
+    globalThis.window=previous.window;
     if(previous.navigator)Object.defineProperty(globalThis,'navigator',previous.navigator);else delete globalThis.navigator;
   }
 });

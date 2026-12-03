@@ -255,6 +255,37 @@ export function setupChat(context, field, config) {
     }
   }
 
+  function syncHistorySelection() {
+    for (const row of list.children) {
+      if (!row.dataset.historyId) continue;
+      const selected = row.dataset.historyId === chat?.id;
+      row.dataset.selected = String(selected);
+      row.children[0].setAttribute('aria-current', String(selected));
+    }
+  }
+
+  function clearConversation() {
+    chat = undefined;
+    pendingId = undefined;
+    input.value = '';
+    selectSource(undefined);
+    renderChat();
+    syncHistorySelection();
+  }
+
+  async function deleteHistory(item) {
+    if (busy || chat?.id !== item.id) return;
+    if (!window.confirm(`「${item.title}」の会話を削除しますか？\n会話内のお気に入りも削除され、元に戻せません。`)) return;
+    const deleted = await run('会話を削除中…', async () => {
+      await service.deleteChat(item.id);
+      clearConversation();
+      await refreshList();
+      status.textContent = '会話を削除しました。';
+      return true;
+    });
+    if (deleted) node('new').focus();
+  }
+
   async function refreshList(append = false) {
     const version = ++listVersion;
     const start = append ? offset : 0;
@@ -277,6 +308,15 @@ export function setupChat(context, field, config) {
         if (item.meta.prompt_alternative) row.append(element('h3', '推奨案'));
         if (prompt) addPrompts(row, prompt);
         addAlternatives(row, item);
+      } else {
+        row.dataset.historyId = item.id;
+        const remove = element('button', '\u{1F5D1}\uFE0E');
+        remove.type = 'button';
+        remove.className = 'anima-chat-delete';
+        remove.title = '会話を削除';
+        remove.setAttribute('aria-label', `${item.title}の会話を削除`);
+        remove.onclick = () => deleteHistory(item);
+        row.append(remove);
       }
       list.append(row);
     }
@@ -287,6 +327,7 @@ export function setupChat(context, field, config) {
     }
     offset = start + rows.length;
     more.hidden = rows.length < 50;
+    syncHistorySelection();
   }
 
   async function open(id, messageId) {
@@ -302,6 +343,7 @@ export function setupChat(context, field, config) {
         if (config.llm?.models.some(row => row.available && row.id === previousModel)) llm.value = previousModel;
       }
       renderChat();
+      syncHistorySelection();
       return true;
     });
     if (opened) jump(messageId);
@@ -320,13 +362,11 @@ export function setupChat(context, field, config) {
   };
   more.onclick = () => refreshList(true).catch(showError);
   node('new').onclick = () => {
-    if (chat?.messages?.length) input.value = '';
-    chat = undefined;
-    pendingId = undefined;
-    selectSource(undefined);
+    const draft = chat?.messages?.length ? '' : input.value;
+    clearConversation();
+    input.value = draft;
     showError(null);
     status.textContent = '';
-    renderChat();
     input.focus();
   };
   node('form').onsubmit = event => {
