@@ -32,16 +32,7 @@ class ChatService:
 
     def get(self, ident):
         chat = self.repository.get_chat(ident)
-        if self.response_contract:
-            prompts = {m['id']: m['meta']['active_prompt'] for m in chat['messages']
-                       if m['meta'].get('active_prompt')}
-            last_id = next(reversed(prompts), None)
-            chat['active_prompt'] = prompts[last_id] | {'message_id': last_id} if last_id is not None else None
-            for message in chat['messages']:
-                reference = message['meta'].get('shown_prompt_message_id')
-                if reference in prompts:
-                    message['shown_prompt'] = prompts[reference]
-        return chat
+        return self.response_contract.decorate(chat) if self.response_contract else chat
 
     def generate(self, payload):
         cfg = self.settings()
@@ -68,8 +59,20 @@ class ChatService:
             history = self.repository.recent_messages(chat_id, cfg)
             system = chosen['system']
             if contract:
-                active = self.get(chat_id)['active_prompt']
+                session = self.get(chat_id)
+                active = session['active_prompt']
+                source_id = payload.get('source_message_id')
+                if source_id is not None:
+                    if type(source_id) is not int:
+                        raise ValueError('編集元の指定が不正です。')
+                    source = next((m for m in session['messages'] if m['id'] == source_id), {})
+                    prompt = source.get('recoverable_prompt') or source.get('meta', {}).get('active_prompt')
+                    if not prompt:
+                        raise ValueError('この会話に指定された編集元のプロンプトがありません。')
+                    active = prompt | {'message_id': source_id}
+                schema = contract.schema_for(active, content)
                 system += '\n\nCurrent Active Prompt (JSON data):\n' + json.dumps(active, ensure_ascii=False)
+                system += '\nTurn contract for this request: ' + contract.turn_instruction(schema)
             prefix = [{'role': 'system', 'content': system}]
             current = [{'role': 'user', 'content': content.strip()}]
             messages = prefix + history + current
@@ -98,7 +101,7 @@ class ChatService:
                     {'name': 'tower_manager', 'strict': True, 'schema': tower_schema}}
             elif contract:
                 body['response_format'] = {'type': 'json_schema', 'json_schema':
-                    {'name': ANIMA_PRESET, 'strict': True, 'schema': contract.schema}}
+                    {'name': ANIMA_PRESET, 'strict': True, 'schema': schema}}
                 body['presence_penalty'] = 0
             req = urllib.request.Request(cfg['inference_url'], json.dumps(body, ensure_ascii=False).encode(),
                                          {'Content-Type': 'application/json'})
@@ -126,9 +129,11 @@ class ChatService:
                     'tokens_per_second': timings.get('predicted_per_second'), 'usage': usage,
                     'finish_reason': finish, 'cold_start': start['startup']}
             if contract:
-                answer, update, show_active = contract.parse(answer, finish)
+                answer, update, show_active = contract.parse(answer, finish, active, content)
                 if update:
                     meta['active_prompt'] = update
+                    if active:
+                        meta['source_prompt_message_id'] = active['message_id']
                 if show_active:
                     if not active:
                         raise RuntimeError('表示できるActive Promptがありません。')

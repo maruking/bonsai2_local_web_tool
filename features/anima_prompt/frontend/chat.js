@@ -16,7 +16,23 @@ export function setupChat(context, field) {
   const search = node('search'), more = node('more'), error = node('error');
   const status = node('status');
   let chat, pendingId, view = 'history', offset = 0, listVersion = 0, searchTimer;
+  let editSource;
   let busy = false;
+
+  node('toggle-sidebar').onclick = () => {
+    const sidebar = node('sidebar');
+    sidebar.hidden = !sidebar.hidden;
+    node('toggle-sidebar').setAttribute('aria-expanded', String(!sidebar.hidden));
+    node('toggle-sidebar').textContent = sidebar.hidden ? '履歴を表示' : '履歴を隠す';
+  };
+
+  function selectSource(message) {
+    editSource = message;
+    node('edit-source').hidden = !message;
+    node('edit-source-label').textContent = message ? '編集元に選んだ回答 · ' + date(message.created_at) : '';
+    if (message) input.focus();
+  }
+  node('clear-source').onclick = () => selectSource(undefined);
 
   function showError(err) {
     error.textContent = err?.message || '';
@@ -45,6 +61,30 @@ export function setupChat(context, field) {
 
   function addPrompts(target, prompt) {
     target.append(codeBlock('Positive Prompt', prompt.positive), codeBlock('Negative Prompt', prompt.negative));
+  }
+
+  function renderDiff(diff) {
+    const details = element('details');
+    details.className = 'anima-chat-diff';
+    details.append(element('summary', 'プロンプトの差分'));
+    for (const [field, change] of Object.entries(diff)) {
+      details.append(element('h3', field === 'positive' ? 'Positive Prompt' : 'Negative Prompt'));
+      if (change.formatting_only) {
+        details.append(element('p', 'タグ順序・空白のみ変更'));
+        continue;
+      }
+      const list = element('ul');
+      for (const value of change.added) list.append(element('li', '追加 · ' + value));
+      for (const value of change.removed) list.append(element('li', '削除 · ' + value));
+      for (const pair of change.prose) {
+        const row = element('li', '自然文の変更');
+        if (pair.before) row.append(element('div', '変更前 · ' + pair.before));
+        if (pair.after) row.append(element('div', '変更後 · ' + pair.after));
+        list.append(row);
+      }
+      details.append(list);
+    }
+    return details;
   }
 
   function renderChat() {
@@ -89,6 +129,15 @@ export function setupChat(context, field) {
         renderMarkdown(article, message.content, codeBlock);
         const prompt = message.meta.active_prompt || message.shown_prompt;
         if (prompt) addPrompts(article, prompt);
+        if (message.prompt_diff && Object.keys(message.prompt_diff).length) {
+          article.append(renderDiff(message.prompt_diff));
+        }
+        if (message.recoverable_prompt && !prompt) {
+          const restore = element('button', 'このプロンプトを編集元にする');
+          restore.type = 'button';
+          restore.onclick = () => selectSource(message);
+          article.append(restore);
+        }
       }
       messages.append(article);
     }
@@ -161,7 +210,10 @@ export function setupChat(context, field) {
       const previous = chat?.id;
       chat = await service.open(id);
       pendingId = undefined;
-      if (previous && previous !== id) input.value = '';
+      if (previous !== id) {
+        if (previous) input.value = '';
+        selectSource(undefined);
+      }
       renderChat();
       return true;
     });
@@ -184,6 +236,7 @@ export function setupChat(context, field) {
     if (chat?.messages?.length) input.value = '';
     chat = undefined;
     pendingId = undefined;
+    selectSource(undefined);
     showError(null);
     status.textContent = '';
     renderChat();
@@ -199,8 +252,9 @@ export function setupChat(context, field) {
         pendingId = undefined;
       }
       try {
-        const response = await service.send(chat.id, content);
+        const response = await service.send(chat.id, content, editSource?.id);
         chat = response.chat;
+        if (response.meta.active_prompt) selectSource(undefined);
         input.value = '';
         renderChat();
         jump();

@@ -83,13 +83,15 @@ class ChatRepository:
         with self.connect() as con:
             rows = con.execute(f"""SELECT m.id AS message_id, m.chat_id, c.title, m.content, m.created_at,
                 m.meta_json, json_extract(m.meta_json, '$.favorited_at') AS favorited_at,
-                json_extract(p.meta_json, '$.active_prompt') AS shown_prompt
+                json_extract(p.meta_json, '$.active_prompt') AS shown_prompt,
+                CASE WHEN p.id IS NOT NULL AND json_extract(p.meta_json, '$.active_prompt') IS NULL
+                    THEN p.content END AS legacy_source
                 FROM messages m JOIN chats c ON c.id=m.chat_id
                 LEFT JOIN messages p ON p.chat_id=m.chat_id
                     AND p.id=json_extract(m.meta_json, '$.shown_prompt_message_id')
                 WHERE {self.scope} AND m.role='assistant' AND favorited_at IS NOT NULL
                 AND (?='' OR instr(lower(c.title), ?) OR instr(lower(m.content), ?)
-                     OR instr(lower(m.meta_json), ?) OR instr(lower(shown_prompt), ?)
+                     OR instr(lower(m.meta_json), ?) OR instr(lower(COALESCE(shown_prompt, legacy_source)), ?)
                      OR instr(lower(COALESCE((
                          SELECT u.content FROM messages u WHERE u.chat_id=m.chat_id
                          AND u.role='user' AND u.id<m.id ORDER BY u.id DESC LIMIT 1), '')), ?))

@@ -77,9 +77,12 @@
   </section>
 </section>
 <section class="anima-card" id="anima-chat" aria-labelledby="anima-chat-title" hidden>
-  <header class="anima-header"><h2 id="anima-chat-title">Anima Prompt Chat</h2></header>
+  <header class="anima-header">
+    <h2 id="anima-chat-title">Anima Prompt Chat</h2>
+    <button type="button" id="anima-chat-toggle-sidebar" aria-controls="anima-chat-sidebar" aria-expanded="true">履歴を隠す</button>
+  </header>
   <div class="anima-chat-layout">
-    <aside class="anima-chat-sidebar">
+    <aside class="anima-chat-sidebar" id="anima-chat-sidebar">
       <button type="button" id="anima-chat-new">新しいチャット</button>
       <div class="anima-tabs" role="group" aria-label="保存済みの会話">
         <button type="button" id="anima-chat-history" aria-pressed="true">履歴</button>
@@ -93,6 +96,10 @@
     <div class="anima-chat-main">
       <div id="anima-chat-messages" aria-label="会話"></div>
       <form id="anima-chat-form">
+        <div id="anima-chat-edit-source" hidden>
+          <span id="anima-chat-edit-source-label"></span>
+          <button type="button" id="anima-chat-clear-source">編集元の選択を解除</button>
+        </div>
         <label for="anima-chat-input">作りたい画像や相談を文章で入力</label>
         <textarea id="anima-chat-input" rows="3" required placeholder="例：夕暮れの街を背景に、振り向く人物のプロンプトを作って"></textarea>
         <button id="anima-chat-send" type="submit">送信</button>
