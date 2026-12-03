@@ -33,6 +33,7 @@ BiRefNetは任意モデルとして未配置。Instagramの実投稿取得成功
 ## Local Web UI とGPU共有
 
 `start_bonsai2_webui.bat` をダブルクリックすると、UIを `http://127.0.0.1:8765/` で起動しブラウザを開きます。
+既にWorkbenchが起動している場合は、その画面を開きます。
 UIの待機中はBonsai推論プロセスが **OFF** です。最初のメッセージ送信でBonsaiを自動起動し、
 モデルのhealth確認後に元のメッセージを送ります。以後15分間推論がなければ自動でBonsaiを終了します。
 Web UIはCPU/RAM上で待機し、モデルを内蔵しません。`Start Bonsai` と `Stop / VRAM解放` ボタンもあります。
@@ -77,13 +78,13 @@ Web UI試験結果は `results/webui-integration.json` と `results/idle-unload-
 ## 配置
 
 - アプリ、ジョブ資産、出力、実行記録: W:\AI\apps\bonsai2-web
-- GGUF、Runtime、Vision、WD14 SwinV2: C:\Users\maruk\Models\Bonsai-demo
+- GGUF、Runtime、Vision、WD14 SwinV2: W:\AI\apps\bonsai2-web-data
 - 共有SQLite、Character・Prompt資産: 上記の data/。共有バックアップと推論ログ: backups/ と logs/。
 - EVA02は既存の外部モデルディレクトリを参照します。
 
 ## 起動・停止
 
-`start_bonsai2.bat` をダブルクリック。成功するとサーバーはバックグラウンドで継続します。
+`start_bonsai2.bat` をダブルクリックすると、設定済みのVision projectorとともに推論サーバーを起動します。同じ構成のサーバーは再利用します。成功するとサーバーはバックグラウンドで継続します。
 または PowerShell で:
 
 ```powershell
@@ -96,7 +97,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\stop_bonsai2.p
 
 実行ポリシー指定はこのプロセス限りです。OS設定は変更しません。
 起動時にモデル・RTX 4090・CUDA runtime・ポートを確認し、Bonsai 2.5の66/66層GPU offloadをログで検証します。
-8080が使用中なら停止し、既存プロセスは終了しません。停止スクリプトは保存したPID・実行ファイル・開始時刻が一致する自分のサーバーのみを停止します。
+8080を使うプロセスをこの起動設定のBonsaiと確認できない場合は起動を中断します。停止スクリプトは保存したPID・実行ファイル・開始時刻が一致する自分のサーバーのみを停止します。
 起動失敗時はログとGPUプロセス一覧を保存。OOM時にもcontextやoffloadを自動縮小しません。
 
 API: **http://127.0.0.1:8080/v1/**、model名: **bonsai2-27b**。
@@ -216,9 +217,9 @@ Job保存容量の受付上限は1GiB（将来の生成結果に2MBの余裕を�
 
 ### 配置済みモデル
 
-- Text: `C:\Users\maruk\Models\Bonsai-demo\Ternary-Bonsai-2-27B-PTQ1_0.gguf`
-- Vision: `C:\Users\maruk\Models\Bonsai-demo\vision\Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf`
-- WD14: `C:\Users\maruk\Models\Bonsai-demo\wd14\model.onnx` と `selected_tags.csv`
+- Text: `W:\AI\apps\bonsai2-web-data\Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf`
+- Vision: `W:\AI\apps\bonsai2-web-data\vision\Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf`
+- WD14 SwinV2: `W:\AI\apps\bonsai2-web-data\wd14\model.onnx` と `selected_tags.csv`
 
 不足ファイルはありません。BF16 projectorは任意の比較用で、現在の動作に不要です。
 Visionは同じPrism CUDA runtimeに `--mmproj <上記Q8ファイル> --image-max-tokens 1024` を追加します。

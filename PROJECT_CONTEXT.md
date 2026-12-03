@@ -12,7 +12,7 @@ Python modular monolith with Feature Registry, Router, Service, Repository, SQLi
 
 ## Storage
 
-Application-local jobs, exports, legacy Chat database and result files are under the application root. Shared SQLite, Character and Prompt assets, backups and inference logs stay under the shared root. Set the model/runtime and shared roots in config/storage/locations.json; config/storage/roots.json controls individual storage locations.
+Application-local jobs, exports, legacy Chat database and result files are under the application root. The model/runtime and shared roots both point to `W:\AI\apps\bonsai2-web-data`, which contains the shared SQLite, Character and Prompt assets, backups and inference logs. Set these roots in `config/storage/locations.json`; `config/storage/roots.json` controls individual storage locations.
 
 ## Runtime
 
