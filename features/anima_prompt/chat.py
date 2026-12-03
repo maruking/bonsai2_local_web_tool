@@ -472,6 +472,7 @@ def routes(chat):
             'source_message_id': b.get('source_message_id'), 'checkpoint': b.get('checkpoint'),
             'source_alternative': b.get('source_alternative', False),
             'dictionary_enabled': b.get('dictionary_enabled', True),
+            'model_id': b.get('model_id'),
         })),
         Route('GET', base + r'/favorites(?:\?([^#]*))?', favorites),
         Route('POST', base + '/' + CHAT_ID + r'/favorites/([1-9][0-9]{0,17})', favorite),

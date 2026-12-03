@@ -18,6 +18,7 @@ class Manager:
         self.leases = {}
         self.resources = None
         self._own = {'bonsai_status':'UNKNOWN','gpu_name':'Unknown','vram_used_mib':0,'vram_free_mib':0,'vram_total_mib':0,'server_pid':None}
+        self.loaded_model_id = None
         self._observed_at = 0
         self.external_usage = None
         self.last_activity = time.monotonic()
@@ -34,15 +35,60 @@ class Manager:
     def active(self):
         with self.lock:return self._own['bonsai_status'] == 'ACTIVE'
 
-    def _start(self, vision=False):
+    def _start(self, vision=False, selection=None, recovering=False):
         with self.control_lock:
-            projector = self.projector()
-            if vision and not projector.is_file():
+            projector = selection['projector_path'] if selection else self.projector()
+            projector_exists = projector is not None and projector.is_file()
+            if vision and not projector_exists:
                 raise ValueError('Vision projector is missing: ' + str(projector))
             self.refresh()
-            if self.active() and vision:
-                state=json.loads((RESULTS/'server-state.json').read_text(encoding='utf-8-sig'))
-                if not state.get('projector'):raise ValueError('Loaded runtime has no Vision projector. Stop it manually when idle, then restart.')
+            if self.active():
+                from backend.services.anima_models import read, rooted
+                from backend.core.config import PROJECT
+                from pathlib import Path
+                state = read(RESULTS / 'server-state.json')
+                baseline = read(PROJECT / 'config/baseline.json')
+                root = Path(read(PROJECT / 'config/storage/locations.json')['model_runtime_root'])
+                expected = selection['path'] if selection else rooted(root, baseline['model'])
+                expected_projector = str(projector) if projector_exists else ''
+                loaded_mtp = state.get('mtp', '--spec-type draft-mtp' in state.get('command', ''))
+                expected_mtp = selection['mtp'] if selection else bool(baseline.get('spec_type'))
+                mismatch = (Path(state['model']).resolve() != expected.resolve() or
+                            Path(state['runtime']).resolve() != rooted(root, baseline['runtime']) or
+                            state.get('context') != baseline['context'] or loaded_mtp != expected_mtp or
+                            ((vision or selection) and str(state.get('projector') or '').casefold() != expected_projector.casefold()))
+                if mismatch:
+                    current_metrics = metrics()
+                    with self.lock:
+                        if self.busy > 1 or len(self.leases) > 1:
+                            raise ValueError('Runtime has other active leases; not switching')
+                    if not current_metrics or current_metrics.get('requests_processing', 0) or current_metrics.get('requests_deferred', 0):
+                        raise ValueError('Runtime activity is busy or unknown; not switching')
+                    previous = state.get('model_id')
+                    # Unknown historical configurations are never automatically restarted.
+                    restore = None
+                    if Path(state['model']).resolve() == rooted(root, baseline['model']):
+                        previous = baseline['model']
+                    elif previous:
+                        from backend.services.anima_models import resolve
+                        restore = resolve(previous, verify=True)
+                    else:
+                        raise ValueError('Loaded model is not registered; stop it manually when idle')
+                    result = json.loads(ps('release_vram.ps1'))
+                    self.refresh()
+                    if self.active():
+                        raise RuntimeError('Previous runtime is still active; not switching')
+                    self.last_release = result
+                    try:
+                        return self._start(vision, selection, recovering=True)
+                    except Exception as error:
+                        self.last_error = 'Model switch failed: ' + str(error)
+                        if not recovering:
+                            try:
+                                self._start(False, restore, recovering=True)
+                            except Exception as recovery_error:
+                                self.last_error += '; recovery failed: ' + str(recovery_error)
+                        raise RuntimeError(self.last_error) from error
             if self.active():
                 current_metrics = metrics()
                 if not current_metrics or current_metrics.get('requests_processing', 0) or current_metrics.get('requests_deferred', 0):
@@ -52,10 +98,11 @@ class Manager:
                 if self.resources:
                     self.resources.ensure_capacity(self._requirement(), reuse=True)
                 return {'already_active': True, 'startup': None}
-            before = self.resources.ensure_capacity(self._requirement()) if self.resources else gpu()
+            before = self.resources.ensure_capacity(dict(self._requirement(), estimated_vram_mb=selection['estimated_vram_mb']) if selection else self._requirement()) if self.resources else gpu()
             started = time.perf_counter()
             try:
-                ps('start_bonsai2.ps1', *(['-Projector', str(projector)] if projector.is_file() else []))
+                ps('start_bonsai2.ps1', *(['-ModelId', selection['id']] if selection else []),
+                   *(['-Projector', str(projector)] if projector_exists else []))
             except RuntimeError as exc:
                 # The launcher cleans up the child it started. Let the lease unwind.
                 with self.lock:
@@ -78,21 +125,39 @@ class Manager:
     def refresh(self):
         # PowerShell/nvidia-smi are outside the state lock. Status reads use this cache.
         own=owned_status()
-        with self.lock:self._own=own;self._observed_at=time.time()
+        loaded = None
+        if own['bonsai_status'] == 'ACTIVE':
+            try:
+                state = json.loads((RESULTS / 'server-state.json').read_text(encoding='utf-8-sig'))
+                from pathlib import Path
+                loaded = state.get('model_id') or Path(state['model']).name
+            except (OSError, ValueError, KeyError):
+                pass
+        with self.lock:
+            self._own=own;self._observed_at=time.time();self.loaded_model_id=loaded
     def cached_pid(self):
         with self.lock:return self._own.get('server_pid')
     def _requirement(self):
         return {'runtime_id':'bonsai','estimated_vram_mb':self.resources.config['bonsai_estimated_vram_mb'] if self.resources else None}
     def start(self,vision=False):
         owner='manual-'+uuid.uuid4().hex
-        with (self.resources.acquire(owner,self._requirement()) if self.resources else nullcontext()):return self._start(vision)
+        with (self.resources.acquire(owner,self._requirement()) if self.resources else nullcontext()):
+            with self.control_lock:
+                with self.lock:
+                    if self.leases or self.busy:
+                        raise ValueError('Runtime has active leases; not switching')
+                return self._start(vision)
     @contextmanager
     def lease(self,vision=False,owner_job_id=None,model_id=None):
         job=current();owner=owner_job_id or (job.id if job else 'chat-'+uuid.uuid4().hex)
         model_id=model_id or (job.job.get('runtime',{}).get('model_id') if job else None) or self.settings()['model']
-        if model_id!=self.settings()['model']:raise ValueError('Automatic model switching is not supported')
+        selection = None
+        if model_id != self.settings()['model']:
+            from backend.services.anima_models import resolve
+            selection = resolve(model_id, vision=vision, verify=True)
         ident=uuid.uuid4().hex
         requirement=self._requirement()
+        if selection: requirement = dict(requirement, estimated_vram_mb=selection['estimated_vram_mb'])
         # Resource admission precedes inference serialization, including dispatcher reservations.
         # Otherwise a Chat waiter can hold inference_lock while a GPU Job holds admission.
         with (self.resources.acquire(owner,requirement) if self.resources else nullcontext()):
@@ -102,7 +167,7 @@ class Manager:
                     self.leases[ident]=dict(id=ident,runtime_id='bonsai',model_id=model_id,device='cuda:0',owner_job_id=owner,acquired_at=time.time(),last_activity=time.time(),exclusive=True,resource_estimate=requirement)
                     self.busy+=1
                 try:
-                    started=self._start(vision);checkpoint();progress(None,'Bonsai lease acquired','runtime_acquired')
+                    started=self._start(vision, selection) if selection else self._start(vision);checkpoint();progress(None,'Bonsai lease acquired','runtime_acquired')
                     yield started
                 finally:
                     with self.lock:self.leases.pop(ident,None);self.busy-=1;self.last_activity=time.monotonic()
@@ -130,7 +195,7 @@ class Manager:
             own=dict(self._own);cfg=self.settings()
             remain=max(0,int(cfg['idle_timeout_minutes']*60-(time.monotonic()-self.last_activity))) if own['bonsai_status']=='ACTIVE' else None
             return dict(version=VERSION,bonsai=own['bonsai_status'],gpu={'name':own['gpu_name'],'used_mib':own['vram_used_mib'],'free_mib':own['vram_free_mib'],'total_mib':own['vram_total_mib']},server_pid=own['server_pid'],busy=self.busy>0,
-                lease_count=len(self.leases),leases=[dict(v) for v in self.leases.values()],model_id=cfg['model'],last_activity_seconds_ago=max(0,time.monotonic()-self.last_activity),observed_at=self._observed_at,
+                lease_count=len(self.leases),leases=[dict(v) for v in self.leases.values()],model_id=cfg['model'],loaded_model_id=self.loaded_model_id,last_activity_seconds_ago=max(0,time.monotonic()-self.last_activity),observed_at=self._observed_at,
                 idle_seconds_remaining=remain,auto_unload=cfg['auto_unload'],idle_timeout_minutes=cfg['idle_timeout_minutes'],external_usage=self.external_usage,
                 last_start=self.last_start,last_release=self.last_release,last_error=self.last_error)
     def watch_idle(self):

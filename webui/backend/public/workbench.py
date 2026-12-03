@@ -26,15 +26,15 @@ def save_video_analysis(ident,analysis):
     import workbench
     with workbench.LOCK:
         job=workbench.read_job(ident);job['video_analysis']=analysis;workbench.save_job(job)
-def complete_text(manager,prompt,system,max_tokens=768,*,response_schema=None):
+def complete_text(manager,prompt,system,max_tokens=768,*,response_schema=None,model_id=None):
     import workbench
-    return workbench.completion(manager,prompt,system,max_tokens=max_tokens,response_schema=response_schema)
-def complete_image(manager,prompt,system,raw,max_tokens=768,*,response_schema=None):
+    return workbench.completion(manager,prompt,system,max_tokens=max_tokens,response_schema=response_schema, **({'model_id': model_id} if model_id else {}))
+def complete_image(manager,prompt,system,raw,max_tokens=768,*,response_schema=None,model_id=None):
     import workbench,tempfile
     from pathlib import Path
     from backend.services.storage import storage
     root=storage.root('temp');root.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(suffix='.png',dir=root,delete=False) as file:
         file.write(raw);path=Path(file.name)
-    try:return workbench.completion(manager,prompt,system,path,max_tokens=max_tokens,response_schema=response_schema)
+    try:return workbench.completion(manager,prompt,system,path,max_tokens=max_tokens,response_schema=response_schema, **({'model_id': model_id} if model_id else {}))
     finally:path.unlink(missing_ok=True)

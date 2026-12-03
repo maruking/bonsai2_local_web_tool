@@ -2,6 +2,7 @@
     [ValidateSet(0,8192,16384,32768,65536,262144)][int]$Context = 0,
     [switch]$StressTest,
     [string]$Projector = '',
+    [string]$ModelId = '',
     [switch]$UseConfiguredProjector
 )
 $ErrorActionPreference = 'Stop'
@@ -9,6 +10,20 @@ $project = Split-Path $PSScriptRoot -Parent
 $locations = Get-Content (Join-Path $project 'config/storage/locations.json') -Raw | ConvertFrom-Json
 $root = (Resolve-Path -LiteralPath $locations.model_runtime_root).Path
 $cfg = Get-Content (Join-Path $project 'config\baseline.json') -Raw | ConvertFrom-Json
+if ($ModelId) {
+    $resolved = & (Join-Path $project '.venv/Scripts/python.exe') (Join-Path $project 'scripts/resolve_anima_model.py') $ModelId
+    if ($LASTEXITCODE -ne 0) { throw 'Anima model approval or hash verification failed.' }
+    $profile = $resolved | ConvertFrom-Json
+    $cfg.expected_offload_layers = $profile.offload_layers
+    $cfg.model = $profile.gguf
+    $cfg.model_sha256 = $profile.sha256
+    if ($profile.mtp -and $cfg.spec_type -ne 'draft-mtp') { throw 'Approved MTP launch settings are unavailable.' }
+    if (!$profile.mtp) { $cfg.spec_type = $null }
+    if ($Context -ne 0 -and $Context -ne [int]$cfg.context) { throw 'Anima profiles require the pinned Context.' }
+    $approvedProjector = [string]$profile.projector_path
+    if ($Projector -and $Projector -ne $approvedProjector) { throw 'Projector does not match the approved model.' }
+    $Projector = $approvedProjector
+}
 if ($Context -eq 0) { $Context = [int]$cfg.context }
 if ($Context -eq 262144 -and !$StressTest) { throw '262K requires explicit -StressTest.' }
 if ($cfg.host -ne '127.0.0.1' -or $cfg.gpu_layers -lt 1) { throw 'Loopback binding and GPU offload are required.' }
@@ -17,7 +32,7 @@ $runtime = Join-Path $root $cfg.runtime
 if (!(Test-Path -LiteralPath $model -PathType Leaf)) { throw 'モデルを配置してください' }
 if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Pinned runtime missing. Run scripts\install_runtime.ps1.' }
 $contextRequested = $PSBoundParameters.ContainsKey('Context')
-if ($UseConfiguredProjector -and !$Projector) {
+if ($UseConfiguredProjector -and !$Projector -and !$ModelId) {
     $workbench = Get-Content (Join-Path $project 'config\workbench.json') -Raw | ConvertFrom-Json
     $Projector = Join-Path $root $workbench.projector
 }
@@ -91,7 +106,7 @@ try {
         if ($log -notmatch "offloaded $offloadLayers/$offloadLayers layers to GPU") { throw "Full $offloadLayers/$offloadLayers GPU offload was not confirmed." }
         $state = [ordered]@{pid=$proc.Id; process_start_utc=$proc.StartTime.ToUniversalTime().ToString('o'); context=$Context;
             launch_to_health_seconds=$watch.Elapsed.TotalSeconds; started_utc=(Get-Date).ToUniversalTime().ToString('o');
-            runtime=$runtime; model=$model; projector=$Projector; command=('"{0}" {1}' -f $runtime,($argsList -join ' '));
+            mtp=[bool]$cfg.spec_type; runtime=$runtime; model=$model; model_id=$(if($ModelId){$ModelId}else{$cfg.model}); projector=$Projector; command=('"{0}" {1}' -f $runtime,($argsList -join ' '));
             endpoint="http://127.0.0.1:$($cfg.port)/v1/"; stdout=$stdout; stderr=$stderr;
             gpu_idle=(& nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits)}
         $state | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 $statePath

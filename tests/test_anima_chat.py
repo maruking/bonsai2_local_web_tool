@@ -20,6 +20,8 @@ from features.anima_prompt.prompt_state import prompt_diff, same_reference_optio
 
 class AnimaChatTests(TestCase):
     def setUp(self):
+        self.model_resolver = self.enterContext(patch('backend.services.anima_models.resolve',
+            return_value=dict(id='approved-fixture', label='Approved fixture')))
         folder = self.enterContext(TemporaryDirectory())
         path = Path(folder) / 'workbench.db'
         migrate(path)
@@ -452,9 +454,17 @@ class AnimaChatTests(TestCase):
         with patch('backend.services.chat.urllib.request.urlopen', side_effect=endpoint), \
                 patch('backend.services.chat.metrics', return_value={}):
             response = self.normal.generate({'chat_id': ident, 'content': 'こんにちは'})
+        self.model_resolver.assert_not_called()
+        self.assertNotIn('model_id', self.normal.runtime.lease.call_args.kwargs)
         self.assertNotIn('response_format', captured[0])
         self.assertEqual(captured[0]['max_tokens'], 512)
         self.assertEqual(captured[0]['presence_penalty'], 1.5)
         self.assertEqual(response['answer'], '通常Chatの回答')
         self.assertEqual([m['role'] for m in response['chat']['messages']], ['user', 'assistant'])
         self.assertEqual(self.chat.repository.list(), [])
+
+    def test_anima_default_selection_uses_lease_and_saves_provenance(self):
+        chat, _ = self.send('相談', '説明', None)
+        self.model_resolver.assert_called_once_with(None, verify=True)
+        self.assertEqual(self.chat.runtime.lease.call_args.kwargs['model_id'], 'approved-fixture')
+        self.assertEqual(chat['messages'][-1]['meta']['llm_model_id'], 'approved-fixture')

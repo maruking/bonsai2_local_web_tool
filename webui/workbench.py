@@ -189,8 +189,8 @@ def tag_image(job, manager, general=0.35, character=0.85):
     return selected
 
 
-def completion(manager, prompt, system, image=None, max_tokens=768, *, response_schema=None):
-    with manager.lease(vision=image is not None) as lease_start:
+def completion(manager, prompt, system, image=None, max_tokens=768, *, response_schema=None, model_id=None):
+    with manager.lease(vision=image is not None, **({'model_id': model_id} if model_id else {})) as lease_start:
         began = time.perf_counter()
         started = lease_start
         state = json.loads((PROJECT/'results/server-state.json').read_text(encoding='utf-8-sig'))

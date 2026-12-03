@@ -242,6 +242,16 @@ Visionは同じPrism CUDA runtimeに `--mmproj <上記Q8ファイル> --image-ma
 [公式前処理実装](https://huggingface.co/spaces/SmilingWolf/wd-tagger/blob/main/app.py)。
 WD14は白背景合成・正方形pad・448px bicubic・BGR float32 NHWCを再現しています。
 
+## Anima LLM Model
+
+Prompt Chat / Creatorの「LLM Model」はAnima Checkpointとは独立です。標準は公式Bonsai 2.5で、WD14 OnlyはLLMを利用しません。
+`config/anima_models.json`はローカル管理者が互換性・安全性・品質を検証したモデルだけを明示登録する設定です。自動発見・ダウンロードはありません。
+各モデルにID/Label、model_runtime_root内のGGUFとSHA-256、対応Runtime、MTP/Vision、対応Projector、GPU全層数、VRAM見積もり、verified/enabledを登録します。
+現在の互換プロファイルはPrism build12178の既存起動・推論条件に対応するものだけです。別Runtimeや未検証の組合せは利用できません。
+検証前はverified/enabledを有効にしないでください。SHA-256は初回利用とファイル変更時に照合し、利用可能な確認済みモデルだけをUIに表示します。
+切替は既存GPU Admission/Runtime Leaseで直列化し、Slot idle確認後に行います。同一モデルは再利用し、起動失敗時は直前の確認済みモデルへ復旧を試みます。
+通常Chat・他Featureの設定は変更せず、次の通常推論では従来の標準モデルを選択します。SamplerとContextの変更は行いません。
+
 ## Anima Tag Dictionary
 
 Anima Promptの「Tag Dictionary」で日本語・英語を検索し、Source/Categoryで絞り込めます。

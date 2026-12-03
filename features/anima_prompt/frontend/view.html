@@ -58,6 +58,7 @@
       </div>
     </fieldset>
     <div class="anima-options">
+      <label>LLM Model<select id="anima-llm-model"></select></label>
       <label>Anima Checkpoint<select id="anima-checkpoint"></select></label>
       <label>Output Format<select id="anima-format">
         <option value="hybrid">Tags + Natural Language</option>
@@ -70,6 +71,7 @@
     <p id="anima-status" role="status" aria-live="polite"></p>
   </form>
   <section id="anima-result" class="anima-result" aria-label="生成結果" hidden>
+    <p id="anima-result-model" class="anima-note"></p>
     <div class="anima-output-header"><label for="anima-positive">Positive Prompt</label><button type="button" id="anima-copy-positive" aria-label="Copy Positive Prompt">Copy</button></div>
     <textarea id="anima-positive" rows="7" spellcheck="false"></textarea>
     <div class="anima-output-header"><label for="anima-negative">Negative Prompt</label><button type="button" id="anima-copy-negative" aria-label="Copy Negative Prompt">Copy</button></div>
@@ -98,6 +100,8 @@
       <div id="anima-chat-messages" aria-label="会話"></div>
       <form id="anima-chat-form">
         <div class="anima-chat-profile">
+          <label for="anima-chat-llm-model">LLM Model</label>
+          <select id="anima-chat-llm-model"></select>
           <label for="anima-chat-checkpoint">Anima Checkpoint</label>
           <select id="anima-chat-checkpoint" aria-describedby="anima-chat-profile-note"></select>
           <small id="anima-chat-profile-note"></small>

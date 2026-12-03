@@ -119,3 +119,14 @@ test('consultation tables, individual Copy, full alternatives and selected sourc
     if(previous.navigator)Object.defineProperty(globalThis,'navigator',previous.navigator);else delete globalThis.navigator;
   }
 });
+
+// The selected LLM travels independently from the image checkpoint and dictionary switch.
+test('Chat transport keeps model selection independent of checkpoint',async()=>{
+  const {createChatService}=await import('../features/anima_prompt/frontend/service.js');
+  let sent;
+  const service=createChatService(async(path,body)=>{sent={path,body};});
+  await service.send('chat-id','相談',undefined,'aesthetic',false,'approved-model');
+  assert.equal(sent.body.model_id,'approved-model');
+  assert.equal(sent.body.checkpoint,'aesthetic');
+  assert.equal(sent.body.dictionary_enabled,false);
+});

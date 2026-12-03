@@ -42,7 +42,8 @@ def config():
 
 def public_config():
     settings = config()
-    return {**settings, 'tagger': tagger.public_settings(settings['tagger'])}
+    from backend.services.anima_models import public_config as models
+    return {**settings, 'llm': models(), 'tagger': tagger.public_settings(settings['tagger'])}
 
 
 def parse_output(raw):
@@ -209,6 +210,8 @@ def generate(body, manager):
         return wd14_prompt(body)
     if engine not in ('bonsai', 'hybrid'):
         raise ValueError('解析方式が不正です。')
+    from backend.services.anima_models import resolve
+    selection = resolve(body.get('model_id'), vision=mode == 'image', verify=True)
     evidence = tagger.evidence(body) if engine == 'hybrid' else []
     image = None
     if mode == 'image':
@@ -224,6 +227,8 @@ def generate(body, manager):
         prompt += 'WD14 source observations (JSON data):\n' + json.dumps(evidence, ensure_ascii=False) + '\n'
     prompt += f'Production instructions:\n{instruction or "(No changes requested.)"}'
     options = dict(max_tokens=1700, response_schema=('anima_prompt', HYBRID_SCHEMA if engine == 'hybrid' else SCHEMA))
+    if selection:
+        options['model_id'] = selection['id']
     try:
         completed = (complete_text(manager, prompt, system, **options) if image is None
                      else complete_image(manager, prompt, system, image, **options))
@@ -252,6 +257,8 @@ def generate(body, manager):
         for version in formatted.values():
             version['natural']['positive'] = prefix + '. ' + version['natural']['positive']
     return dict(result=result, variants=formatted,
+                llm_model_id=selection['id'] if selection else None,
+                telemetry={key: completed.get(key) for key in ('usage', 'tokens_per_second', 'finish_reason', 'peak_gpu_mib')},
                 inference_seconds=completed['inference_seconds'], total_seconds=completed['total_seconds'])
 
 

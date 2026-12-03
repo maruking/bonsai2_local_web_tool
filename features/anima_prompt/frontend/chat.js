@@ -15,6 +15,11 @@ export function setupChat(context, field, config) {
   const input = node('input'), list = node('list'), messages = node('messages');
   const search = node('search'), more = node('more'), error = node('error');
   const status = node('status');
+  const llm = node('llm-model');
+  for (const row of config.llm?.models || []) {
+    if (row.available) llm.add(new Option(row.label, row.id));
+  }
+  llm.value = config.llm?.default_model || '';
   const checkpoint = node('checkpoint');
   for (const [id, profile] of Object.entries(config.profiles)) checkpoint.add(new Option(profile.label, id));
   function selectCheckpoint(id) {
@@ -194,6 +199,7 @@ export function setupChat(context, field, config) {
         header.append(star);
         renderMarkdown(article, message.content, codeBlock);
         addReferences(article, message.meta.prompt_references, message.meta.prompt_patterns, message.meta.prompt_reference_labels);
+        if (message.meta.llm_model_label) article.append(element('small', 'LLM: ' + message.meta.llm_model_label));
         addDictionary(article, message.meta);
         const prompt = message.meta.active_prompt || message.shown_prompt;
         if (prompt) {
@@ -226,6 +232,7 @@ export function setupChat(context, field, config) {
   function syncBusy() {
     for (const name of ['new', 'send']) node(name).disabled = busy;
     checkpoint.disabled = busy;
+    llm.disabled = busy;
     input.readOnly = busy;
     list.inert = busy;
     messages.inert = busy;
@@ -291,6 +298,8 @@ export function setupChat(context, field, config) {
         if (previous) input.value = '';
         selectSource(undefined);
         selectCheckpoint(chat.checkpoint);
+        const previousModel = [...chat.messages].reverse().find(message => message.meta.llm_model_id)?.meta.llm_model_id;
+        if (config.llm?.models.some(row => row.available && row.id === previousModel)) llm.value = previousModel;
       }
       renderChat();
       return true;
@@ -330,7 +339,7 @@ export function setupChat(context, field, config) {
         pendingId = undefined;
       }
       try {
-        const response = await service.send(chat.id, content, editSource, checkpoint.value, node('dictionary').checked);
+        const response = await service.send(chat.id, content, editSource, checkpoint.value, node('dictionary').checked, llm.value);
         chat = response.chat;
         if (response.meta.active_prompt) selectSource(undefined);
         input.value = '';
@@ -350,6 +359,10 @@ export function setupChat(context, field, config) {
       if (pendingId && !chat) open(pendingId);
     },
     currentId: () => chat?.id || pendingId,
-    restore: id => { pendingId = id; },
+    currentModel: () => llm.value,
+    restore: (id, model) => {
+      pendingId = id;
+      if (config.llm?.models.some(row => row.available && row.id === model)) llm.value = model;
+    },
   };
 }

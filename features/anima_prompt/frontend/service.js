@@ -12,9 +12,9 @@ export const createChatService = api => {
       '?' + new URLSearchParams({q: query, offset})),
     create: () => api(base, {}),
     open: id => api(base + '/' + encodeURIComponent(id)),
-    send: (id, content, source, checkpoint, dictionary_enabled = true) =>
+    send: (id, content, source, checkpoint, dictionary_enabled = true, model_id) =>
       api(base + '/send', {chat_id: id, content, source_message_id: source?.id,
-        source_alternative: source?.alternative ?? false, checkpoint, dictionary_enabled}),
+        source_alternative: source?.alternative ?? false, checkpoint, dictionary_enabled, ...(model_id ? {model_id} : {})}),
     favorite: (id, messageId, selected) => api(
       base + '/' + encodeURIComponent(id) + '/favorites/' + messageId, {selected}),
   };

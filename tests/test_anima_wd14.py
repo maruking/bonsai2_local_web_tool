@@ -13,6 +13,10 @@ def score(tag, kind, accepted=True):
 
 
 class AnimaWD14Tests(TestCase):
+    def setUp(self):
+        self.model_resolver = self.enterContext(patch('backend.services.anima_models.resolve',
+            return_value=dict(id='approved-fixture', label='Approved fixture')))
+
     def test_tags_only_keeps_selected_categories_without_bonsai(self):
         rows = [score('cirno', 'character'), score('touhou', 'series', False),
                 score('blue_hair', 'general')]
@@ -20,6 +24,7 @@ class AnimaWD14Tests(TestCase):
             result = backend.generate(dict(mode='image', engine='wd14', wd14_tags=rows), Mock(spec=[]))
         vision.assert_not_called()
         text.assert_not_called()
+        self.model_resolver.assert_not_called()
         self.assertEqual(set(result['variants']['base']), {'tags'})
         self.assertEqual('masterpiece, best quality, score_7, cirno, blue hair',
                          result['variants']['base']['tags']['positive'])
@@ -51,6 +56,7 @@ class AnimaWD14Tests(TestCase):
                     output = backend.generate(dict(mode=mode, engine=engine, instruction=instruction,
                                                    image='YQ==', wd14_tags=[]), Mock(spec=[]))
                 (text if mode == 'text' else vision).assert_called_once()
+                self.assertEqual((text if mode == 'text' else vision).call_args.kwargs['max_tokens'], 1700)
                 for checkpoint, formats in output['variants'].items():
                     prefix = ['masterpiece', 'best quality', 'score_7'] if checkpoint == 'base' else []
                     tag_line = ', '.join(prefix + ([rating] if rating else []) + ['castle'])

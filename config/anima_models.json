@@ -1,0 +1,20 @@
+{
+  "default_model": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+  "models": [
+    {
+      "id": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+      "label": "Bonsai 2.5 27B (公式・標準)",
+      "gguf": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+      "sha256": "e0fc5f3d47b9c926d52677d303b19df356a2376614b3e1cb9973865fc04ca431",
+      "runtime": "runtimes/llama.cpp/prism-b12178-03ec600-cuda12.4/llama-server.exe",
+      "verified": true,
+      "enabled": true,
+      "mtp": true,
+      "vision": true,
+      "projector": "vision/Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf",
+      "compatibility": "prism-b12178-anima-v1",
+      "estimated_vram_mb": 12288,
+      "offload_layers": 66
+    }
+  ]
+}

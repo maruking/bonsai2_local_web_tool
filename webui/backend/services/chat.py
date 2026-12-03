@@ -54,7 +54,13 @@ class ChatService:
         if not (0 <= temperature <= 2 and 0 < top_p <= 1 and 1 <= max_tokens <= output_limit):
             raise ValueError('Invalid model parameters')
         contract = self.response_contract
-        with self.runtime.lease(owner_job_id="chat:"+chat_id) as lease_start:
+        model_options = {}
+        selected_model = None
+        if contract:
+            from backend.services.anima_models import resolve
+            selected_model = resolve(payload.get('model_id'), verify=True)
+            model_options['model_id'] = selected_model['id']
+        with self.runtime.lease(owner_job_id="chat:"+chat_id, **model_options) as lease_start:
             start = lease_start
             history = self.repository.recent_messages(chat_id, cfg)
             system = chosen['system']
@@ -145,6 +151,9 @@ class ChatService:
                     retry_meta['latency_seconds'] += meta['latency_seconds']
                     meta = {**retry_meta, 'prompt_language_retry': True}
                 meta.update(prompt_meta)
+                if selected_model:
+                    meta['llm_model_id'] = selected_model['id']
+                    meta['llm_model_label'] = selected_model['label']
                 if evidence_meta:
                     meta['dictionary_context'] = evidence_meta
                 self.repository.save_turn(chat_id, content.strip(), answer, meta)

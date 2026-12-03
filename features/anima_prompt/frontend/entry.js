@@ -9,6 +9,9 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
   const field = name => root.querySelector('#anima-' + name);
   const service = createService(api);
   const config = await service.settings();
+  const llm = field('llm-model');
+  for (const row of config.llm.models.filter(row => row.available)) llm.add(new Option(row.label, row.id));
+  llm.value = config.llm.default_model;
   const chat = setupChat(context, field, config);
   const dictionary = setupDictionary(context, field, (target, tags) => {
     const input = target === 'creator' ? instruction : field('chat-input');
@@ -119,6 +122,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     field('tagger').hidden = !usesWD();
     field('tagger').disabled = !usesWD();
     instruction.disabled = onlyWD();
+    llm.disabled = onlyWD();
     field('input-hint').textContent = onlyWD()
       ? 'WD14 Onlyはタグ抽出のみです。変更指示と自然文はBonsaiを使う方式で利用できます。'
       : 'LoRAトリガーをそのまま出力するには、別行に「trigger: My_Trigger」と入力します。';
@@ -194,6 +198,8 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     const content = drafts[displayed] || outputs[resultFormat];
     Object.keys(output).forEach(key => { output[key].value = content[key]; });
     field('result').hidden = false;
+    const selected = config.llm.models.find(row => row.id === result.llm_model_id);
+    field('result-model').textContent = selected ? 'LLM: ' + selected.label : 'WD14 Only · CPU';
   }
 
   function renderUncertainties() {
@@ -248,9 +254,10 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
   function runOperation(action) {
     return context.operation(async () => {
       operationControls.forEach(control => { control.disabled = true; });
+      llm.disabled = true;
       try { await action(); }
       catch (error) { notice(error.message, true); }
-      finally { operationControls.forEach(control => { control.disabled = false; }); }
+      finally { operationControls.forEach(control => { control.disabled = false; }); llm.disabled = onlyWD(); }
     });
   }
 
@@ -280,6 +287,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     const wd = usesWD();
     const cpu = onlyWD();
     const payload = {mode, instruction: cpu ? '' : instruction.value};
+    if (!cpu) payload.model_id = llm.value;
     if (mode === 'image') {
       payload.engine = engineValue();
       if (!cpu) payload.image = image;
@@ -291,7 +299,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
           ({tag, kind, confidence: Math.round(confidence * 10000) / 10000,
             accepted: kind === 'general' || accepted.has(kind + '/' + tag)}));
       }
-      notice(cpu ? 'WD14タグを整形中…' : 'Bonsai 2.5で生成中…');
+      notice(cpu ? 'WD14タグを整形中…' : `${llm.selectedOptions[0]?.textContent || llm.value}で生成中…`);
       try {
         result = await service.generate(payload);
         displayed = '';
@@ -311,9 +319,10 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
       instructions[mode] = instruction.value;
       if (displayed) drafts[displayed] = {positive: output.positive.value, negative: output.negative.value};
       return {mode, instructions, selectedFile, result, drafts, detection, accepted: [...accepted], preferredFormat,
-        workspace, chatId: chat.currentId()};
+        workspace, llmModel: llm.value, chatModel: chat.currentModel(), chatId: chat.currentId()};
     },
     async restore(saved) {
+      if (config.llm.models.some(row => row.available && row.id === saved.llmModel)) llm.value = saved.llmModel;
       switchMode(saved.mode);
       Object.assign(instructions, saved.instructions);
       result = saved.result;
@@ -322,7 +331,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
       detection = saved.detection ?? null;
       accepted = new Set(saved.accepted ?? []);
       preferredFormat = saved.preferredFormat ?? 'hybrid';
-      chat.restore(saved.chatId);
+      chat.restore(saved.chatId, saved.chatModel);
       switchWorkspace(saved.workspace ?? 'creator');
     },
     afterRestore() {
