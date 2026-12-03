@@ -5,3 +5,15 @@ export function createService(api) {
     generate: payload => api('/api/anima_prompt', payload)
   };
 }
+export const createChatService = api => {
+  const base = '/api/anima_prompt/chat';
+  return {
+    list: (view, query, offset) => api(base + (view === 'favorites' ? '/favorites' : '') +
+      '?' + new URLSearchParams({q: query, offset})),
+    create: () => api(base, {}),
+    open: id => api(base + '/' + encodeURIComponent(id)),
+    send: (id, content) => api(base + '/send', {chat_id: id, content}),
+    favorite: (id, messageId, selected) => api(
+      base + '/' + encodeURIComponent(id) + '/favorites/' + messageId, {selected}),
+  };
+};

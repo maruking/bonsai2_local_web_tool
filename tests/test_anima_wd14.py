@@ -21,8 +21,45 @@ class AnimaWD14Tests(TestCase):
         vision.assert_not_called()
         text.assert_not_called()
         self.assertEqual(set(result['variants']['base']), {'tags'})
-        self.assertIn('cirno, blue hair', result['variants']['base']['tags']['positive'])
+        self.assertEqual('masterpiece, best quality, score_7, cirno, blue hair',
+                         result['variants']['base']['tags']['positive'])
         self.assertNotIn('touhou', result['variants']['base']['tags']['positive'])
+
+    def test_ratings_follow_structured_tags_in_each_bonsai_mode(self):
+        cases = [
+            ('text', 'bonsai', 'Draw a castle.', None),
+            ('text', 'bonsai', 'Draw a castle. Include the safe rating tag.', 'safe'),
+            ('image', 'bonsai', '', None),
+            ('image', 'bonsai', '', 'sensitive'),
+            ('image', 'hybrid', '', None),
+            ('image', 'hybrid', 'Use the safe rating tag.', 'safe'),
+        ]
+        ratings = {'safe', 'sensitive', 'nsfw', 'explicit'}
+        for mode, engine, instruction, rating in cases:
+            with self.subTest(mode=mode, engine=engine, rating=rating):
+                natural = 'A castle stands on a hill. Stone walls surround it.'
+                tags = [dict(text='castle', kind='general')]
+                if rating:
+                    tags.append(dict(text=rating, kind='meta'))
+                response = dict(tags=tags, natural_language=natural, negative_candidates=[], uncertainties=[])
+                if engine == 'hybrid':
+                    response['identity_removals'] = []
+                completion = dict(output=json.dumps(response), inference_seconds=1, total_seconds=1)
+                with patch.object(backend, 'complete_text', return_value=completion) as text, \
+                        patch.object(backend, 'complete_image', return_value=completion) as vision, \
+                        patch.object(backend.uploads, 'preview', return_value='preview'):
+                    output = backend.generate(dict(mode=mode, engine=engine, instruction=instruction,
+                                                   image='YQ==', wd14_tags=[]), Mock(spec=[]))
+                (text if mode == 'text' else vision).assert_called_once()
+                for checkpoint, formats in output['variants'].items():
+                    prefix = ['masterpiece', 'best quality', 'score_7'] if checkpoint == 'base' else []
+                    tag_line = ', '.join(prefix + ([rating] if rating else []) + ['castle'])
+                    self.assertEqual(formats['tags']['positive'], tag_line)
+                    self.assertEqual(formats['hybrid']['positive'], tag_line + '\n\n' + natural)
+                    natural_prefix = prefix + ([rating] if rating else [])
+                    self.assertEqual(formats['natural']['positive'],
+                                     ', '.join(natural_prefix) + '. ' + natural if natural_prefix else natural)
+                    self.assertFalse(ratings.intersection(formats['tags']['negative'].split(', ')))
 
     def test_hybrid_protects_adopted_tags_and_does_not_append_source_background(self):
         result = dict(tags=[dict(text='castle', kind='general'), dict(text='renamed', kind='character'),

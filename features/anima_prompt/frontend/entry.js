@@ -1,10 +1,23 @@
 import {copy} from '/frontend/shared/clipboard.js';
 import {defineFeature} from '/frontend/shell/lifecycle.js';
 import {createService} from './service.js';
+import {setupChat} from './chat.js';
 
 export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context => {
   const {root, scope, api} = context;
   const field = name => root.querySelector('#anima-' + name);
+  const chat = setupChat(context, field);
+  let workspace = 'creator';
+  function switchWorkspace(next) {
+    workspace = next;
+    for (const name of ['creator', 'chat']) {
+      field(name).hidden = workspace !== name;
+      field(name + '-tab').setAttribute('aria-pressed', String(workspace === name));
+    }
+    if (workspace === 'chat') chat.activate();
+  }
+  field('creator-tab').onclick = () => switchWorkspace('creator');
+  field('chat-tab').onclick = () => switchWorkspace('chat');
   const service = createService(api);
   const config = await service.settings();
   const checkpoint = field('checkpoint'), format = field('format');
@@ -286,7 +299,8 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     snapshot() {
       instructions[mode] = instruction.value;
       if (displayed) drafts[displayed] = {positive: output.positive.value, negative: output.negative.value};
-      return {mode, instructions, selectedFile, result, drafts, detection, accepted: [...accepted], preferredFormat};
+      return {mode, instructions, selectedFile, result, drafts, detection, accepted: [...accepted], preferredFormat,
+        workspace, chatId: chat.currentId()};
     },
     async restore(saved) {
       switchMode(saved.mode);
@@ -297,6 +311,8 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
       detection = saved.detection ?? null;
       accepted = new Set(saved.accepted ?? []);
       preferredFormat = saved.preferredFormat ?? 'hybrid';
+      chat.restore(saved.chatId);
+      switchWorkspace(saved.workspace ?? 'creator');
     },
     afterRestore() {
       syncEngine();

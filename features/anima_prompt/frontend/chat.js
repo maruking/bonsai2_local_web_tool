@@ -1,0 +1,223 @@
+import {copy} from '/frontend/shared/clipboard.js';
+import {createChatService} from './service.js';
+import {renderMarkdown} from './markdown.js';
+
+const date = value => new Date(value.replace(' ', 'T') + 'Z').toLocaleString('ja-JP');
+const element = (tag, value) => {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  return node;
+};
+
+export function setupChat(context, field) {
+  const service = createChatService(context.api);
+  const node = name => field('chat-' + name);
+  const input = node('input'), list = node('list'), messages = node('messages');
+  const search = node('search'), more = node('more'), error = node('error');
+  const status = node('status');
+  let chat, pendingId, view = 'history', offset = 0, listVersion = 0, searchTimer;
+  let busy = false;
+
+  function showError(err) {
+    error.textContent = err?.message || '';
+    error.hidden = !err;
+  }
+
+  function codeBlock(label, value) {
+    const box = element('section');
+    box.className = 'anima-chat-code';
+    const bar = element('div');
+    const button = element('button', 'Copy');
+    button.type = 'button';
+    button.setAttribute('aria-label', label ? label + 'をコピー' : 'コードブロックをコピー');
+    button.onclick = async () => {
+      try {
+        await copy(value);
+        status.textContent = label ? label + 'をコピーしました。' : 'コードブロックをコピーしました。';
+      } catch (err) { showError(err); }
+    };
+    bar.append(element('strong', label || 'コード'), button);
+    const pre = element('pre');
+    pre.append(element('code', value));
+    box.append(bar, pre);
+    return box;
+  }
+
+  function addPrompts(target, prompt) {
+    target.append(codeBlock('Positive Prompt', prompt.positive), codeBlock('Negative Prompt', prompt.negative));
+  }
+
+  function renderChat() {
+    messages.replaceChildren();
+    const activePanel = node('active');
+    const active = node('active-body');
+    active.replaceChildren();
+    activePanel.hidden = !chat?.active_prompt;
+    if (activePanel.hidden) activePanel.open = false;
+    if (chat?.active_prompt) {
+      addPrompts(active, chat.active_prompt);
+      if (chat.active_prompt.constraints) active.append(element('p', chat.active_prompt.constraints));
+    }
+    for (const message of chat?.messages || []) {
+      const article = element('article');
+      article.id = 'anima-chat-message-' + message.id;
+      article.tabIndex = -1;
+      article.className = 'anima-chat-message';
+      article.dataset.role = message.role;
+      const header = element('header');
+      header.append(element('strong', message.role === 'user' ? 'あなた' : 'Bonsai'), element('small', date(message.created_at)));
+      article.append(header);
+      if (message.role === 'user') {
+        const text = element('p', message.content);
+        text.className = 'anima-chat-plain';
+        article.append(text);
+      } else {
+        const star = element('button', message.meta.favorited_at ? '★' : '☆');
+        star.type = 'button';
+        star.setAttribute('aria-label', 'お気に入り');
+        star.setAttribute('aria-pressed', String(Boolean(message.meta.favorited_at)));
+        star.onclick = async () => {
+          const updated = await run('お気に入りを更新中…', async () => {
+            chat = await service.favorite(chat.id, message.id, !message.meta.favorited_at);
+            renderChat();
+            await refreshList();
+            return true;
+          });
+          if (updated) field('chat-message-' + message.id)?.querySelector('[aria-pressed]')?.focus();
+        };
+        header.append(star);
+        renderMarkdown(article, message.content, codeBlock);
+        const prompt = message.meta.active_prompt || message.shown_prompt;
+        if (prompt) addPrompts(article, prompt);
+      }
+      messages.append(article);
+    }
+  }
+
+  function jump(messageId) {
+    const target = messageId ? field('chat-message-' + messageId) : messages.lastElementChild;
+    if (target) {
+      if (messageId) target.focus({preventScroll: true});
+      target.scrollIntoView({block: messageId ? 'center' : 'nearest'});
+    }
+  }
+
+  function syncBusy() {
+    for (const name of ['new', 'send']) node(name).disabled = busy;
+    input.readOnly = busy;
+    list.inert = busy;
+    messages.inert = busy;
+  }
+
+  async function run(label, action) {
+    if (busy) return;
+    busy = true;
+    syncBusy();
+    showError(null);
+    status.textContent = label;
+    try {
+      return await context.operation(action);
+    } catch (err) {
+      showError(err);
+    } finally {
+      busy = false;
+      syncBusy();
+      if (status.textContent === label) status.textContent = '';
+    }
+  }
+
+  async function refreshList(append = false) {
+    const version = ++listVersion;
+    const start = append ? offset : 0;
+    const kind = view;
+    const rows = await service.list(kind, search.value.trim(), start);
+    if (context.scope.signal.aborted || version !== listVersion) return;
+    if (!append) list.replaceChildren();
+    for (const item of rows) {
+      const row = element('li');
+      const button = element('button', item.title);
+      const favorite = kind === 'favorites';
+      button.type = 'button';
+      button.onclick = () => open(favorite ? item.chat_id : item.id, item.message_id);
+      row.append(button, element('small', date(favorite ? item.favorited_at : item.updated_at)));
+      if (favorite) {
+        row.append(element('p', item.content.slice(0, 100)));
+        const prompt = item.meta.active_prompt || item.shown_prompt;
+        if (prompt) addPrompts(row, prompt);
+      }
+      list.append(row);
+    }
+    if (!append && !rows.length) {
+      const message = search.value.trim() ? '該当する項目はありません。'
+        : kind === 'history' ? '保存された会話はまだありません。' : 'お気に入りはまだありません。';
+      list.append(element('li', message));
+    }
+    offset = start + rows.length;
+    more.hidden = rows.length < 50;
+  }
+
+  async function open(id, messageId) {
+    const opened = await run('会話を読み込み中…', async () => {
+      const previous = chat?.id;
+      chat = await service.open(id);
+      pendingId = undefined;
+      if (previous && previous !== id) input.value = '';
+      renderChat();
+      return true;
+    });
+    if (opened) jump(messageId);
+  }
+
+  for (const tab of ['history', 'favorites']) {
+    node(tab).onclick = () => {
+      view = tab;
+      for (const key of ['history', 'favorites']) node(key).setAttribute('aria-pressed', String(view === key));
+      refreshList().catch(showError);
+    };
+  }
+  search.oninput = () => {
+    if (searchTimer) context.scope.clearTimeout(searchTimer);
+    searchTimer = context.scope.timeout(() => refreshList().catch(showError), 200);
+  };
+  more.onclick = () => refreshList(true).catch(showError);
+  node('new').onclick = () => {
+    if (chat?.messages?.length) input.value = '';
+    chat = undefined;
+    pendingId = undefined;
+    showError(null);
+    status.textContent = '';
+    renderChat();
+    input.focus();
+  };
+  node('form').onsubmit = event => {
+    event.preventDefault();
+    const content = input.value.trim();
+    if (!content) return;
+    return run('Bonsaiが回答を生成中…', async () => {
+      if (!chat) {
+        chat = await service.create();
+        pendingId = undefined;
+      }
+      try {
+        const response = await service.send(chat.id, content);
+        chat = response.chat;
+        input.value = '';
+        renderChat();
+        jump();
+        status.textContent = '回答を保存しました。';
+        await refreshList();
+      } finally {
+        context.runtime.refresh();
+      }
+    });
+  };
+  renderChat();
+  return {
+    activate() {
+      refreshList().catch(showError);
+      if (pendingId && !chat) open(pendingId);
+    },
+    currentId: () => chat?.id || pendingId,
+    restore: id => { pendingId = id; },
+  };
+}

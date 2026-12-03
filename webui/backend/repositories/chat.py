@@ -2,9 +2,13 @@
 import json
 from backend.core.config import DATA, RESULTS
 
+ANIMA_PRESET = 'anima_prompt_chat'
+
 class ChatRepository:
-    def __init__(self, connect):
+    def __init__(self, connect, *, anima=False):
         self.connect = connect
+        self.anima = anima
+        self.scope = 'c.preset = ?' if anima else 'c.preset <> ?'
 
     def initialize(self):
         # Central startup diagnostic is performed by composition.
@@ -13,7 +17,8 @@ class ChatRepository:
 
     def get_chat(self, chat_id):
         with self.connect() as con:
-            row = con.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
+            row = con.execute(f'SELECT c.* FROM chats c WHERE c.id=? AND {self.scope}',
+                              (chat_id, ANIMA_PRESET)).fetchone()
             if not row:
                 raise ValueError('Chat not found')
             messages = [dict(m) for m in con.execute('SELECT id,role,content,meta_json,created_at FROM messages WHERE chat_id=? ORDER BY id', (chat_id,))]
@@ -38,22 +43,78 @@ class ChatRepository:
 
     def save_message(self, chat_id, role, content, meta=None):
         with self.connect() as con:
-            con.execute('INSERT INTO messages(chat_id,role,content,meta_json) VALUES(?,?,?,?)',
-                        (chat_id, role, content, json.dumps(meta or {}, ensure_ascii=False)))
-            if role == 'user':
-                first = con.execute('SELECT COUNT(*) FROM messages WHERE chat_id=? AND role=?', (chat_id, 'user')).fetchone()[0]
-                if first == 1:
-                    con.execute('UPDATE chats SET title=? WHERE id=?', (content[:42].replace('\n', ' '), chat_id))
-            con.execute("UPDATE chats SET updated_at=datetime('now') WHERE id=?", (chat_id,))
+            self._save_message(con, chat_id, role, content, meta)
+
+    def _save_message(self, con, chat_id, role, content, meta=None):
+        con.execute('INSERT INTO messages(chat_id,role,content,meta_json) VALUES(?,?,?,?)',
+                    (chat_id, role, content, json.dumps(meta or {}, ensure_ascii=False)))
+        if role == 'user':
+            first = con.execute('SELECT COUNT(*) FROM messages WHERE chat_id=? AND role=?', (chat_id, 'user')).fetchone()[0]
+            if first == 1:
+                con.execute('UPDATE chats SET title=? WHERE id=?', (content[:42].replace('\n', ' '), chat_id))
+        con.execute("UPDATE chats SET updated_at=datetime('now') WHERE id=?", (chat_id,))
+
+    def save_turn(self, chat_id, question, answer, meta):
+        with self.connect() as con:
+            self._save_message(con, chat_id, 'user', question)
+            self._save_message(con, chat_id, 'assistant', answer, meta)
 
     def create(self, chat_id, preset):
         with self.connect() as con:
             con.execute('INSERT INTO chats(id,title,preset) VALUES(?,?,?)', (chat_id, '新しい会話', preset))
         return {'id': chat_id, 'title': '新しい会話', 'preset': preset}
 
-    def list(self, limit=50, offset=0):
+    def list(self, limit=50, offset=0, query=''):
+        search, params = '', []
+        populated = """AND EXISTS (SELECT 1 FROM messages m
+            WHERE m.chat_id=c.id AND m.role='assistant')""" if self.anima else ''
+        if query:
+            search = """AND (instr(lower(c.title), ?) OR EXISTS (
+                SELECT 1 FROM messages m WHERE m.chat_id=c.id AND (
+                instr(lower(m.content), ?) OR instr(lower(m.meta_json), ?))))"""
+            params = [query.lower()] * 3
         with self.connect() as con:
-            return [dict(r) for r in con.execute('SELECT * FROM chats ORDER BY updated_at DESC, rowid DESC LIMIT ? OFFSET ?', (min(200,max(1,int(limit))), max(0,int(offset))))]
+            return [dict(r) for r in con.execute(f'''SELECT c.* FROM chats c WHERE {self.scope} {populated} {search}
+                    ORDER BY c.updated_at DESC, c.rowid DESC LIMIT ? OFFSET ?''',
+                    (ANIMA_PRESET, *params, min(200, max(1, int(limit))), max(0, int(offset))))]
+
+    def favorites(self, query, offset):
+        query = query.lower()
+        with self.connect() as con:
+            rows = con.execute(f"""SELECT m.id AS message_id, m.chat_id, c.title, m.content, m.created_at,
+                m.meta_json, json_extract(m.meta_json, '$.favorited_at') AS favorited_at,
+                json_extract(p.meta_json, '$.active_prompt') AS shown_prompt
+                FROM messages m JOIN chats c ON c.id=m.chat_id
+                LEFT JOIN messages p ON p.chat_id=m.chat_id
+                    AND p.id=json_extract(m.meta_json, '$.shown_prompt_message_id')
+                WHERE {self.scope} AND m.role='assistant' AND favorited_at IS NOT NULL
+                AND (?='' OR instr(lower(c.title), ?) OR instr(lower(m.content), ?)
+                     OR instr(lower(m.meta_json), ?) OR instr(lower(shown_prompt), ?)
+                     OR instr(lower(COALESCE((
+                         SELECT u.content FROM messages u WHERE u.chat_id=m.chat_id
+                         AND u.role='user' AND u.id<m.id ORDER BY u.id DESC LIMIT 1), '')), ?))
+                ORDER BY favorited_at DESC, m.id DESC LIMIT 50 OFFSET ?""",
+                (ANIMA_PRESET, query, query, query, query, query, query, offset))
+            output = []
+            for row in rows:
+                item = dict(row)
+                item['meta'] = json.loads(item.pop('meta_json'))
+                if item['shown_prompt']:
+                    item['shown_prompt'] = json.loads(item['shown_prompt'])
+                output.append(item)
+            return output
+
+    def set_favorite(self, chat_id, message_id, selected):
+        expression = """json_set(meta_json, '$.favorited_at',
+            COALESCE(json_extract(meta_json, '$.favorited_at'), datetime('now')))""" if selected else (
+            "json_remove(meta_json, '$.favorited_at')")
+        with self.connect() as con:
+            updated = con.execute(f"""UPDATE messages SET meta_json={expression}
+                WHERE id=? AND chat_id=? AND role='assistant'
+                AND EXISTS (SELECT 1 FROM chats c WHERE c.id=messages.chat_id AND {self.scope})""",
+                (message_id, chat_id, ANIMA_PRESET))
+            if not updated.rowcount:
+                raise ValueError('回答が見つかりません。')
 
     def update_preset(self, chat_id, preset_id):
         with self.connect() as con:
@@ -61,7 +122,8 @@ class ChatRepository:
 
     def index_page(self,limit=50,offset=0):
         with self.connect() as con:
-            chats=[dict(r) for r in con.execute('SELECT * FROM chats ORDER BY id LIMIT ? OFFSET ?',(min(50,limit),offset))]
+            chats=[dict(r) for r in con.execute(f'SELECT c.* FROM chats c WHERE {self.scope} ORDER BY c.id LIMIT ? OFFSET ?',
+                                               (ANIMA_PRESET,min(50,limit),offset))]
             for c in chats:
                 pieces=[];size=0
                 for m in con.execute('SELECT role,content FROM messages WHERE chat_id=? ORDER BY id',(c['id'],)):

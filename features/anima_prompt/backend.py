@@ -141,8 +141,6 @@ def variants(result, profiles):
         tags = [tag for tag in result['tags'] if allowed(tag['text'])]
         defaults = profile['quality'] + profile['score']
         requested = {tag['text'] for tag in tags}
-        if 'safe' not in requested and ident == 'base' and not requested.intersection({'sensitive', 'nsfw', 'explicit'}):
-            defaults = defaults + ['safe']
         if requested.intersection(QUALITY):
             defaults = [tag for tag in defaults if tag not in QUALITY]
         if any(SCORE.fullmatch(tag) for tag in requested):
@@ -258,8 +256,9 @@ def generate(body, manager):
 
 
 def routes(context):
+    from .chat import routes as chat_routes
     return [
         Route('GET', '/api/anima_prompt', lambda b, p: public_config()),
         Route('POST', '/api/anima_prompt/detect', lambda b, p: tagger.detect(b, POLICY, config()['tagger']), 12_000_000),
         Route('POST', '/api/anima_prompt', lambda b, p: generate(b, context.runtime), 12_000_000),
-    ]
+    ] + chat_routes(context.chat)

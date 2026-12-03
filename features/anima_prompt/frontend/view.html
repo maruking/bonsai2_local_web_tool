@@ -1,4 +1,8 @@
-<section class="anima-card" aria-labelledby="anima-title">
+<nav class="anima-tabs anima-workspace" aria-label="Anima Promptの操作モード">
+  <button type="button" id="anima-creator-tab" aria-controls="anima-creator" aria-pressed="true">Prompt Creator</button>
+  <button type="button" id="anima-chat-tab" aria-controls="anima-chat" aria-pressed="false">Prompt Chat</button>
+</nav>
+<section class="anima-card" id="anima-creator" aria-labelledby="anima-title">
   <header class="anima-header"><h2 id="anima-title">✧ Anima Prompt Creator</h2><span>WD14 / Bonsai 2.5</span></header>
   <div class="anima-tabs" role="group" aria-label="入力形式">
     <button type="button" id="anima-text-mode" aria-pressed="true">文章から作成</button>
@@ -71,4 +75,35 @@
     <textarea id="anima-negative" rows="3" spellcheck="false"></textarea>
     <div id="anima-uncertainties" hidden><h3>要確認</h3><ul id="anima-uncertainty-list"></ul></div>
   </section>
+</section>
+<section class="anima-card" id="anima-chat" aria-labelledby="anima-chat-title" hidden>
+  <header class="anima-header"><h2 id="anima-chat-title">Anima Prompt Chat</h2></header>
+  <div class="anima-chat-layout">
+    <aside class="anima-chat-sidebar">
+      <button type="button" id="anima-chat-new">新しいチャット</button>
+      <div class="anima-tabs" role="group" aria-label="保存済みの会話">
+        <button type="button" id="anima-chat-history" aria-pressed="true">履歴</button>
+        <button type="button" id="anima-chat-favorites" aria-pressed="false">お気に入り</button>
+      </div>
+      <label for="anima-chat-search">検索</label>
+      <input type="search" maxlength="300" id="anima-chat-search" placeholder="会話・タグ・Prompt">
+      <ul id="anima-chat-list"></ul>
+      <button type="button" id="anima-chat-more" hidden>さらに表示</button>
+    </aside>
+    <div class="anima-chat-main">
+      <div id="anima-chat-messages" aria-label="会話"></div>
+      <form id="anima-chat-form">
+        <label for="anima-chat-input">作りたい画像や相談を文章で入力</label>
+        <textarea id="anima-chat-input" rows="3" required placeholder="例：夕暮れの街を背景に、振り向く人物のプロンプトを作って"></textarea>
+        <button id="anima-chat-send" type="submit">送信</button>
+        <p id="anima-chat-status" role="status"></p>
+        <p id="anima-chat-error" role="alert" hidden></p>
+      </form>
+      <details id="anima-chat-active" hidden>
+        <summary>現在のプロンプト</summary>
+        <p>この会話で最後に作成・修正したプロンプトです。次の修正依頼でBonsaiが参照します。</p>
+        <div id="anima-chat-active-body"></div>
+      </details>
+    </div>
+  </div>
 </section>
