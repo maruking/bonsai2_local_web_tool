@@ -25,6 +25,22 @@ LITERAL_CONTEXT = re.compile(r'固有名詞|名前|看板|文字|標識|表記|�
 NAMED_LITERAL = re.compile(
     r'(?:名前|固有名詞|キャラクター名)\s*(?:は|[:：])\s*([^\s。、，,「」『』]{1,80})'
 )
+COPYABLE_BLOCK = re.compile(
+    r'^\s*(?P<fence>`{3,}|~{3,})[^\r\n]*\r?\n(?P<body>.*?)^\s*(?P=fence)\s*$',
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def copyable_prompt_texts(reply):
+    return [match['body'] for match in COPYABLE_BLOCK.finditer(reply)]
+
+
+def full_alternatives(meta):
+    if 'prompt_alternatives' in meta:
+        return meta['prompt_alternatives']
+    if meta.get('prompt_alternative'):
+        return [{'prompt': meta['prompt_alternative'], 'settings': meta.get('prompt_alternative_settings', {})}]
+    return []
 
 
 def normalized(text):

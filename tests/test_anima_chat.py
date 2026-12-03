@@ -34,12 +34,14 @@ class AnimaChatTests(TestCase):
         self.id = self.chat.create(ANIMA_PRESET)['id']
 
     def send(self, text, reply, update, finish='stop', *, action=None, source=None, references=(),
-             checkpoint=None, alternative=None, source_alternative=False, repaired=None):
+             checkpoint=None, alternative=None, source_alternative=False, repaired=None,
+             alternatives=None, repaired_reply=None):
         captured = []
         action = action or ('create' if update is not None else 'qa')
         if isinstance(update, dict) and set(update) >= {'positive', 'negative', 'constraints'}:
             update = dict({'caption': '', 'quality_mode': 'off', 'negative_mode': 'exact'}, **update)
-        options = ([alternative] if alternative else [{'tags': value, 'example': ''} for value in references])
+        options = alternatives if alternatives is not None else (
+            [alternative] if alternative else [{'tags': value, 'example': ''} for value in references])
 
         def endpoint(request, timeout):
             body = json.loads(request.data)
@@ -49,7 +51,8 @@ class AnimaChatTests(TestCase):
             captured.extend(body['messages'])
             repair_requested = 'Translate accidental Japanese' in body['messages'][0]['content']
             result = repaired if repair_requested and repaired is not None else update
-            output = json.dumps(dict(reply=reply, prompt_update=result, action=action, references=options),
+            model_reply = repaired_reply if repair_requested and repaired_reply is not None else reply
+            output = json.dumps(dict(reply=model_reply, prompt_update=result, action=action, references=options),
                                 ensure_ascii=False)
             event = {'choices': [{'delta': {'content': output}, 'finish_reason': finish}]}
             return io.BytesIO(b'data: ' + json.dumps(event).encode() + b'\n')
@@ -231,6 +234,80 @@ class AnimaChatTests(TestCase):
             self.send('「上から」の角度に変更して', '修正', wrong, action='edit')
         self.assertEqual(self.chat.get(self.id), edited)
 
+    def test_consultation_markdown_and_named_patterns_survive_next_turn(self):
+        prompt = dict(positive='1girl, white shirt, cafe', negative='extra fingers', constraints='',
+                      caption='An adult woman sits in a cafe.', quality_mode='auto', negative_mode='auto')
+        fence = chr(96) * 3
+        reply = ('候補 | 種類 | 効果\n--- | --- | ---\npov | タグ候補 | 視点\n\n'
+                 '### パターンC・魚眼（比較用の部分Prompt）\n'
+                 f'{fence}text\nfisheye lens, curved perspective\n{fence}\n\n' + '用途の説明。' * 160)
+        created, _ = self.send('視点とレンズを比較して', reply, prompt)
+        self.assertEqual(created['messages'][-1]['content'], reply)
+        changed = dict(prompt, positive=prompt['positive'] + ', fisheye',
+                       caption='An adult woman sits in a cafe, seen through a fisheye lens.')
+        selected, context = self.send('パターンCを採用', '魚眼にしました。', changed, action='edit')
+        self.assertIn(reply, [message['content'] for message in context])
+        self.assertIn('fisheye', selected['active_prompt']['positive'])
+        schema = ResponseContract.schema_for(None, '視点とレンズを比較して')
+        self.assertGreater(schema['anyOf'][2]['properties']['reply']['maxLength'], 900)
+        self.assertNotIn('minItems', schema['anyOf'][2]['properties']['references'])
+
+    def test_partial_patterns_coexist_with_recommendation_and_complete_alternative(self):
+        main = dict(positive='1girl, white shirt, cafe', negative='extra fingers', constraints='',
+                    caption='An adult woman sits in a cafe.', quality_mode='auto', negative_mode='auto')
+        alternative = dict(main, positive=main['positive'] + ', fisheye')
+        snippets = [{'tags': 'wide angle', 'example': 'Straight lines remain straight.'},
+                    {'tags': 'fisheye', 'example': 'The cafe windows curve outward.'}]
+        created, _ = self.send('視点の制作相談', 'Aは自然な広角、Bは魚眼です。Aを推奨。', main,
+                                alternatives=[*snippets, alternative])
+        self.assertIn('active_prompt', created['messages'][-1]['meta'])
+        self.assertEqual(len(created['messages'][-1]['meta']['prompt_references']), 2)
+        self.assertIn('fisheye', created['messages'][-1]['meta']['prompt_alternative']['positive'])
+        self.assertNotIn('wide angle', created['active_prompt']['positive'])
+        _, context = self.send('前回Bを採用', '魚眼に変更。', alternative, action='edit')
+        self.assertIn('The cafe windows curve outward.', context[-2]['content'])
+
+    def test_two_complete_alternatives_restore_edit_show_and_favorite_independently(self):
+        main = dict(positive='1girl, white shirt, cafe', negative='extra fingers', constraints='',
+                    caption='An adult woman sits in a cafe.', quality_mode='auto', negative_mode='auto')
+        options = [dict(main, positive=main['positive'] + ', ' + lens,
+                        caption=main['caption'] + ' Seen through a ' + lens + '.')
+                   for lens in ('wide angle', 'fisheye')]
+        created, _ = self.send('独立した完成案を3案', '推奨案と別案1・2です。', main, alternatives=[main, *options])
+        message = created['messages'][-1]
+        selected = message['meta']['prompt_alternatives'][1]['prompt']
+        self.assertEqual(len(message['meta']['prompt_alternatives']), 2)
+        self.assertEqual(message['meta']['prompt_alternative'], message['meta']['prompt_alternatives'][0]['prompt'])
+        shown, context = self.send('別案2をそのまま表示', '別案2です。', None, action='show',
+                                   source=message['id'], source_alternative=2)
+        self.assertIn('fisheye', context[-2]['content'])
+        self.assertEqual(shown['messages'][-1]['shown_prompt'], selected)
+        self.chat.repository.set_favorite(self.id, shown['messages'][-1]['id'], True)
+        self.assertEqual(self.chat.repository.favorites('fisheye', 0)[0]['shown_prompt'], selected)
+        changed = dict(options[1], positive=options[1]['positive'] + ', sunset',
+                       caption=options[1]['caption'] + ' Warm sunset light.',
+                       quality_mode='inherit', negative_mode='inherit')
+        edited, _ = self.send('夕暮れにして', '夕暮れを追加。', changed, action='edit',
+                               source=message['id'], source_alternative=2)
+        self.assertEqual(edited['active_prompt']['negative'], selected['negative'])
+        self.assertEqual(edited['messages'][-1]['prompt_diff']['positive']['added'], ['sunset'])
+        with self.assertRaisesRegex(ValueError, '別案'):
+            self.send('不正な選択', '', None, source=message['id'], source_alternative=4)
+
+    def test_copyable_consultation_blocks_use_language_retry_without_losing_active(self):
+        prompt = dict(positive='1girl, cafe', negative='', constraints='', caption='An adult woman sits.',
+                      quality_mode='auto', negative_mode='auto')
+        created, _ = self.send('作って', '新規', prompt)
+        fence = chr(96) * 3
+        wrong = f'候補です。\n{fence}text\n魚眼 lens\n{fence}'
+        right = f'魚眼の部分Promptです。\n{fence}text\nfisheye lens\n{fence}'
+        fixed, trace = self.send('タグだけ教えて', wrong, None, action='reference',
+                                 references=['fisheye'], repaired_reply=right)
+        self.assertTrue(fixed['messages'][-1]['meta']['prompt_language_retry'])
+        self.assertEqual(fixed['active_prompt'], created['active_prompt'])
+        self.assertEqual(sum(message['role'] == 'system' for message in trace), 2)
+        self.assertIn(right, fixed['messages'][-1]['content'])
+
     def test_history_hides_empty_chats_until_a_reply_is_saved(self):
         normal_id = self.normal.create('general')['id']
         other_empty = self.chat.create(ANIMA_PRESET)['id']
@@ -268,3 +345,23 @@ class AnimaChatTests(TestCase):
             repo.set_favorite(self.id, created['messages'][0]['id'], True)
         repo.set_favorite(self.id, message_id, False)
         self.assertEqual(reopened.repository.favorites('', 0), [])
+
+    def test_normal_chat_keeps_its_unstructured_request_and_history(self):
+        ident = self.normal.create('general')['id']
+        captured = []
+        def endpoint(request, timeout):
+            body = json.loads(request.data)
+            if request.full_url.endswith('/tokenize'):
+                return io.StringIO(json.dumps({'tokens': [0] * 10}))
+            captured.append(body)
+            event = {'choices': [{'delta': {'content': '通常Chatの回答'}, 'finish_reason': 'stop'}]}
+            return io.BytesIO(b'data: ' + json.dumps(event).encode() + b'\n')
+        with patch('backend.services.chat.urllib.request.urlopen', side_effect=endpoint), \
+                patch('backend.services.chat.metrics', return_value={}):
+            response = self.normal.generate({'chat_id': ident, 'content': 'こんにちは'})
+        self.assertNotIn('response_format', captured[0])
+        self.assertEqual(captured[0]['max_tokens'], 512)
+        self.assertEqual(captured[0]['presence_penalty'], 1.5)
+        self.assertEqual(response['answer'], '通常Chatの回答')
+        self.assertEqual([m['role'] for m in response['chat']['messages']], ['user', 'assistant'])
+        self.assertEqual(self.chat.repository.list(), [])

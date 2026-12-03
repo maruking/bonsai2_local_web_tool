@@ -8,7 +8,8 @@ from backend.core.routing import Route
 from backend.repositories.chat import ANIMA_PRESET, ANIMA_REFERENCE_CONTEXT_LABEL
 from .backend import LITERAL, allowed_tag, config, literal_tokens, negative_tags, normal_tag, positive_defaults
 from .prompt_state import (JAPANESE_SCRIPT, TAG_SPLIT, explanation, legacy_prompt, normalized, prompt_diff,
-                           prompt_has_unexpected_japanese, requested_japanese_literals, same_prompt_option)
+                           prompt_has_unexpected_japanese, requested_japanese_literals, same_prompt_option,
+                           copyable_prompt_texts, full_alternatives)
 
 SYSTEM = PROJECT / 'config/features/anima_prompt.chat.system.txt'
 STRING = {'type': 'string'}
@@ -28,7 +29,6 @@ EXPLICIT_FORMAT = re.compile(
     r'(?i)\b(tags?|natural language)\s+only\b|(タグ|自然文|自然言語)\s*(?:だけ|のみ)'
     r'(?=\s*(?:で|[。.!！?？、,]|出力|生成|表示|$))'
 )
-EXPLICIT_OPTIONS = re.compile(r'(?:[2２二]|複数)\s*案|推奨案と別案|\b(?:two|multiple) (?:full )?(?:options|variants)\b', re.I)
 
 
 def choice(values):
@@ -39,8 +39,8 @@ UPDATE = object_schema({
     **PROMPT_FIELDS, 'caption': STRING,
     'quality_mode': choice(QUALITY_MODES), 'negative_mode': choice(NEGATIVE_MODES),
 })
-REFERENCE = {'tags': {'type': 'string', 'maxLength': 240},
-             'example': {'type': 'string', 'maxLength': 300}}
+REFERENCE = {'tags': {'type': 'string', 'maxLength': 480},
+             'example': {'type': 'string', 'maxLength': 600}}
 COUNT_TAG = re.compile(r'(\d+)\s+(girls?|boys?|others?)', re.I)
 ADULT_COUNT_TAG = re.compile(r'(\d+)\s+(adult)\s+(woman|women|man|men)', re.I)
 
@@ -134,7 +134,7 @@ class ResponseContract:
     retry_instruction = (
         '\nThe previous structured prompt mixed Japanese prose into an image prompt. '
         'Return the complete answer again for the same request. Translate accidental Japanese in all prompt fields '
-        'into English, keeping user-specified names, visible lettering and LoRA triggers. '
+        'and copyable fenced prompt blocks into English, keeping user-specified names, visible lettering and LoRA triggers. '
         'Keep the established scene, viewpoint and requested change. The explanation in reply remains Japanese.'
     )
 
@@ -146,8 +146,8 @@ class ResponseContract:
         ]}
     fields = {
         'action': choice(ACTIONS),
-        'reply': {'type': 'string', 'maxLength': 900},
-        'references': {'type': 'array', 'items': object_schema(REFERENCE), 'maxItems': 2},
+        'reply': {'type': 'string', 'maxLength': 3600},
+        'references': {'type': 'array', 'items': object_schema(REFERENCE), 'maxItems': 3},
         'prompt_update': {'anyOf': [UPDATE, {'type': 'null'}]},
     }
 
@@ -159,9 +159,7 @@ class ResponseContract:
             prompt_fields['positive'] = empty if output_format == 'natural' else nonempty
             prompt_fields['caption'] = empty if output_format == 'tags' else nonempty
             prompt = object_schema(prompt_fields)
-            options = {'type': 'array', 'items': prompt, 'maxItems': 1}
-            if EXPLICIT_OPTIONS.search(request):
-                options['minItems'] = 1
+            options = {'type': 'array', 'items': {'anyOf': [object_schema(REFERENCE), prompt]}, 'maxItems': 3}
             return object_schema({**cls.fields, 'action': choice([action]),
                                   'references': options,
                                   'prompt_update': prompt})
@@ -189,7 +187,8 @@ class ResponseContract:
         active = session['active_prompt']
         source = payload.get('source_message_id')
         alternative = payload.get('source_alternative', False)
-        if type(alternative) is not bool or (alternative and source is None):
+        if (type(alternative) not in (bool, int) or alternative not in (0, 1, 2, 3)
+                or (alternative and source is None)):
             raise ValueError('別案の編集元指定が不正です。')
         if source is not None and type(source) is not int:
             raise ValueError('編集元の指定が不正です。')
@@ -198,13 +197,15 @@ class ResponseContract:
         meta = message.get('meta', {})
         previous = meta.get('prompt_settings', {})
         if source is not None:
-            original = meta.get('prompt_alternative') if alternative else (
+            options = full_alternatives(meta)
+            option = options[int(alternative) - 1] if alternative and int(alternative) <= len(options) else {}
+            original = option.get('prompt') if alternative else (
                 meta.get('active_prompt') or message.get('recoverable_prompt'))
             if not original:
                 raise ValueError('この会話に指定された編集元のプロンプトがありません。')
             active = original | {'message_id': source, 'alternative': alternative}
             if alternative:
-                previous = meta.get('prompt_alternative_settings', {})
+                previous = option.get('settings', {})
         checkpoint = payload.get('checkpoint')
         if checkpoint is None:
             checkpoint = previous.get('checkpoint') or settings['default_checkpoint']
@@ -240,26 +241,31 @@ class ResponseContract:
             raise RuntimeError(error) from exc
         if (not isinstance(value, dict) or value.keys() != ResponseContract.fields.keys()
                 or not isinstance(value['reply'], str) or value['action'] not in ACTIONS
-                or not isinstance(value['references'], list) or len(value['references']) > 2):
+                or not isinstance(value['references'], list) or len(value['references']) > 3):
             raise RuntimeError(error)
         reply, action, references = value['reply'], value['action'], value['references']
+        if any(prompt_has_unexpected_japanese(text, literals) for text in copyable_prompt_texts(reply)):
+            raise PromptLanguageError('コピー用のPromptに日本語が混入しました。現在のプロンプトは保持されています。', action)
         meta = {'anima_checkpoint': checkpoint}
-        if action in ('qa', 'reference') and references:
-            if any(not isinstance(item, dict) or item.keys() != REFERENCE.keys()
-                   or any(not isinstance(s, str) for s in item.values()) for item in references):
+        snippets = [item for item in references if isinstance(item, dict) and item.keys() == REFERENCE.keys()]
+        if snippets:
+            if any(any(not isinstance(s, str) for s in item.values()) for item in snippets):
                 raise RuntimeError(error)
             examples = ['\n\n'.join(dict.fromkeys(part.strip() for part in (item['tags'], item['example']) if part.strip()))
-                        for item in references]
+                        for item in snippets]
             if any(prompt_has_unexpected_japanese(example, literals) for example in examples):
                 raise PromptLanguageError('英語の参考例に日本語が混入しました。現在のプロンプトは保持されています。', action)
             if any(examples):
                 meta['prompt_references'] = [example for example in examples if example]
                 reply = reference_explanation(reply, meta['prompt_references'])
+        references = [item for item in references if item not in snippets]
+        if action in ('qa', 'reference') and references:
+            raise RuntimeError(error)
         if action == 'show':
             if active:
                 meta['shown_prompt_message_id'] = active['message_id']
                 if active.get('alternative'):
-                    meta['shown_prompt_alternative'] = True
+                    meta['shown_prompt_alternative'] = active['alternative']
                 reply = explanation(reply, active)
             else:
                 reply = '表示できる現在のプロンプトがありません。'
@@ -270,7 +276,7 @@ class ResponseContract:
             if action == 'create' and update is None and (recovered := legacy_prompt(reply)):
                 tags, _, caption = recovered['positive'].partition('\n\n')
                 update = dict(recovered, positive=tags, caption=caption, quality_mode='auto', negative_mode='auto')
-            if len(references) > 1 or any(
+            if any(
                 not isinstance(item, dict) or item.keys() != UPDATE['properties'].keys()
                 or any(not isinstance(s, str) for s in item.values())
                 or item['quality_mode'] not in QUALITY_MODES or item['negative_mode'] not in NEGATIVE_MODES
@@ -285,16 +291,22 @@ class ResponseContract:
             if base:
                 meta['source_prompt_message_id'] = base['message_id']
                 if base.get('alternative'):
-                    meta['source_prompt_alternative'] = True
-            if references:
-                alternative, alt_settings = compile_prompt(references[0], checkpoint, profile, base, previous if base else None)
+                    meta['source_prompt_alternative'] = base['alternative']
+            alternatives = []
+            for reference in references:
+                alternative, alt_settings = compile_prompt(reference, checkpoint, profile, base, previous if base else None)
                 if base and not alternative['constraints'].strip():
                     alternative['constraints'] = base['constraints']
-                if not same_prompt_option(prompt, alternative, applied['format'], alt_settings['format']):
-                    meta.update(prompt_alternative=alternative, prompt_alternative_settings=alt_settings)
+                existing = [{'prompt': prompt, 'settings': applied}, *alternatives]
+                if not any(same_prompt_option(item['prompt'], alternative, item['settings'].get('format'),
+                                              alt_settings['format']) for item in existing):
+                    alternatives.append({'prompt': alternative, 'settings': alt_settings})
                 reply = explanation(reply, alternative)
+            if alternatives:
+                meta.update(prompt_alternatives=alternatives, prompt_alternative=alternatives[0]['prompt'],
+                            prompt_alternative_settings=alternatives[0]['settings'])
             if any(prompt_has_unexpected_japanese(option[field], literals)
-                   for option in (prompt, meta.get('prompt_alternative', prompt))
+                   for option in (prompt, *(item['prompt'] for item in alternatives))
                    for field in ('positive', 'negative')):
                 raise PromptLanguageError('英語のプロンプトに日本語が混入しました。現在のプロンプトは保持されています。', action)
             raw_positive = '\n\n'.join(filter(None, (update['positive'], update['caption'])))
@@ -313,20 +325,20 @@ class ResponseContract:
             if message['role'] != 'assistant':
                 continue
             if prompt := meta.get('active_prompt'):
-                source = (meta.get('source_prompt_message_id'), bool(meta.get('source_prompt_alternative')))
+                source = (meta.get('source_prompt_message_id'), meta.get('source_prompt_alternative', False))
                 base = prompts.get(source)
                 formats[ident, False] = meta.get('prompt_settings', {}).get('format')
                 if base:
                     message['prompt_diff'] = prompt_diff(base, prompt, formats.get(source), formats[ident, False])
                 active = prompt | {'message_id': ident}
                 prompts[ident, False] = prompt
-                if alternative := meta.get('prompt_alternative'):
-                    prompts[ident, True] = alternative
-                    formats[ident, True] = meta.get('prompt_alternative_settings', {}).get('format')
+                for index, alternative in enumerate(full_alternatives(meta), 1):
+                    prompts[ident, index] = alternative['prompt']
+                    formats[ident, index] = alternative['settings'].get('format')
             elif prompt := legacy_prompt(message['content']):
                 message['recoverable_prompt'] = prompt
                 prompts[ident, False] = prompt
-            shown_id = (meta.get('shown_prompt_message_id'), bool(meta.get('shown_prompt_alternative')))
+            shown_id = (meta.get('shown_prompt_message_id'), meta.get('shown_prompt_alternative', False))
             if shown := prompts.get(shown_id):
                 message['shown_prompt'] = shown
             canonical = meta.get('active_prompt') or message.get('shown_prompt')

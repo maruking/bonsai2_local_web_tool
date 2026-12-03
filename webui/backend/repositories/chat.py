@@ -35,9 +35,16 @@ class ChatRepository:
         for row in rows:
             content = row['content']
             if self.anima and row['role'] == 'assistant':
-                references = json.loads(row['meta_json']).get('prompt_references')
+                meta = json.loads(row['meta_json'])
+                references = meta.get('prompt_references')
                 if references:
                     content += ANIMA_REFERENCE_CONTEXT_LABEL + '\n\n'.join(references)
+                alternatives = [item['prompt'] for item in meta.get('prompt_alternatives', [])]
+                if not alternatives and meta.get('prompt_alternative'):
+                    alternatives = [meta['prompt_alternative']]
+                if alternatives:
+                    content += '\n\nPrevious complete alternatives (not the Current Active Prompt):\n'
+                    content += json.dumps(alternatives, ensure_ascii=False)
             size += len(content)
             if size > cfg['max_history_characters']:
                 break
@@ -89,7 +96,10 @@ class ChatRepository:
         with self.connect() as con:
             rows = con.execute(f"""SELECT m.id AS message_id, m.chat_id, c.title, m.content, m.created_at,
                 m.meta_json, json_extract(m.meta_json, '$.favorited_at') AS favorited_at,
-                CASE WHEN json_extract(m.meta_json, '$.shown_prompt_alternative')
+                CASE WHEN json_extract(m.meta_json, '$.shown_prompt_alternative') > 1
+                    THEN json_extract(p.meta_json, '$.prompt_alternatives[' ||
+                        (json_extract(m.meta_json, '$.shown_prompt_alternative') - 1) || '].prompt')
+                    WHEN json_extract(m.meta_json, '$.shown_prompt_alternative')
                     THEN json_extract(p.meta_json, '$.prompt_alternative')
                     ELSE json_extract(p.meta_json, '$.active_prompt') END AS shown_prompt,
                 CASE WHEN p.id IS NOT NULL AND json_extract(p.meta_json, '$.active_prompt') IS NULL

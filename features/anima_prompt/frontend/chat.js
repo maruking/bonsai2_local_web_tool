@@ -72,23 +72,32 @@ export function setupChat(context, field, config) {
     target.append(codeBlock('Positive Prompt', prompt.positive), codeBlock('Negative Prompt', prompt.negative));
   }
 
-  function addAlternative(target, prompt, message) {
+  function addAlternative(target, prompt, message, index = 1, multiple = false) {
     if (!prompt) return;
     const group = element('section');
     group.setAttribute('aria-label', '別案');
-    group.append(element('h3', '別案'));
+    const label = multiple ? '別案 ' + index : '別案';
+    group.append(element('h3', label + ' · 完全版'));
     addPrompts(group, prompt);
     if (message) {
-      const select = element('button', 'この別案を編集元にする');
+      const select = element('button', label + 'を編集元にする');
       select.type = 'button';
-      select.onclick = () => selectSource(message, true);
+      select.onclick = () => selectSource(message, index);
       group.append(select);
     }
     target.append(group);
   }
 
+  function addAlternatives(target, message, selectable = false) {
+    const options = message.meta.prompt_alternatives || (message.meta.prompt_alternative
+      ? [{prompt: message.meta.prompt_alternative}] : []);
+    options.forEach((item, index) => addAlternative(target, item.prompt, selectable ? message : undefined,
+      index + 1, options.length > 1));
+  }
+
   function addReferences(target, references = []) {
-    references.forEach((value, index) => target.append(codeBlock('参考例 ' + (index + 1), value)));
+    references.forEach((value, index) => target.append(codeBlock('参考パターン ' + String.fromCharCode(65 + index)
+      + ' · 部分Prompt', value)));
   }
 
   function renderDiff(diff) {
@@ -155,13 +164,13 @@ export function setupChat(context, field, config) {
         };
         header.append(star);
         renderMarkdown(article, message.content, codeBlock);
+        addReferences(article, message.meta.prompt_references);
         const prompt = message.meta.active_prompt || message.shown_prompt;
         if (prompt) {
-          if (message.meta.prompt_alternative) article.append(element('h3', '推奨案'));
+          if (message.meta.active_prompt) article.append(element('h3', '推奨案 · 完全版'));
           addPrompts(article, prompt);
         }
-        addAlternative(article, message.meta.prompt_alternative, message);
-        addReferences(article, message.meta.prompt_references);
+        addAlternatives(article, message, true);
         if (message.prompt_diff && Object.keys(message.prompt_diff).length) {
           article.append(renderDiff(message.prompt_diff));
         }
@@ -225,11 +234,11 @@ export function setupChat(context, field, config) {
       row.append(button, element('small', date(favorite ? item.favorited_at : item.updated_at)));
       if (favorite) {
         row.append(element('p', item.content.slice(0, 100)));
+        addReferences(row, item.meta.prompt_references);
         const prompt = item.meta.active_prompt || item.shown_prompt;
         if (item.meta.prompt_alternative) row.append(element('h3', '推奨案'));
         if (prompt) addPrompts(row, prompt);
-        addAlternative(row, item.meta.prompt_alternative);
-        addReferences(row, item.meta.prompt_references);
+        addAlternatives(row, item);
       }
       list.append(row);
     }
