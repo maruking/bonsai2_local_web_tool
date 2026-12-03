@@ -267,6 +267,25 @@ class AnimaChatTests(TestCase):
         _, context = self.send('前回Bを採用', '魚眼に変更。', alternative, action='edit')
         self.assertIn('The cafe windows curve outward.', context[-2]['content'])
 
+    def test_named_comparison_keeps_effect_and_copyable_prompt_together_in_history(self):
+        main = dict(positive='1girl, white clothes, cafe, foreground plant', negative='', constraints='',
+                    caption='A woman sits in a cafe behind a foreground plant.',
+                    quality_mode='auto', negative_mode='auto')
+        patterns = [dict(name='前景・中景・背景', effect='前景の植物で奥行きを作る。',
+                         tags='foreground plant, layered composition',
+                         example='A plant in the foreground frames the woman in the cafe.'),
+                    dict(name='収束する線', effect='橋の線で視線を導く。', tags='converging lines',
+                         example='The bridge lines converge into the distance.')]
+        created, _ = self.send('奥行きの方法を比較', '前景・中景・背景を推奨。', main, alternatives=patterns)
+        meta = created['messages'][-1]['meta']
+        self.assertEqual(meta['prompt_patterns'], patterns)
+        self.assertIn(patterns[0]['tags'], meta['prompt_references'][0])
+        self.assertNotIn(patterns[0]['effect'], meta['prompt_references'][0])
+        _, context = self.send('前回の収束する線とは？', '線の説明です。', None)
+        self.assertIn('"label": "B"', context[-2]['content'])
+        self.assertIn('収束する線', context[-2]['content'])
+        self.assertIn(patterns[1]['example'], context[-2]['content'])
+
     def test_two_complete_alternatives_restore_edit_show_and_favorite_independently(self):
         main = dict(positive='1girl, white shirt, cafe', negative='extra fingers', constraints='',
                     caption='An adult woman sits in a cafe.', quality_mode='auto', negative_mode='auto')

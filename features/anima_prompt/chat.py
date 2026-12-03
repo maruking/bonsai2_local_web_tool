@@ -41,6 +41,8 @@ UPDATE = object_schema({
 })
 REFERENCE = {'tags': {'type': 'string', 'maxLength': 480},
              'example': {'type': 'string', 'maxLength': 600}}
+PATTERN = {'name': {'type': 'string', 'maxLength': 80},
+           'effect': {'type': 'string', 'maxLength': 240}, **REFERENCE}
 COUNT_TAG = re.compile(r'(\d+)\s+(girls?|boys?|others?)', re.I)
 ADULT_COUNT_TAG = re.compile(r'(\d+)\s+(adult)\s+(woman|women|man|men)', re.I)
 
@@ -159,7 +161,7 @@ class ResponseContract:
             prompt_fields['positive'] = empty if output_format == 'natural' else nonempty
             prompt_fields['caption'] = empty if output_format == 'tags' else nonempty
             prompt = object_schema(prompt_fields)
-            options = {'type': 'array', 'items': {'anyOf': [object_schema(REFERENCE), prompt]}, 'maxItems': 3}
+            options = {'type': 'array', 'items': {'anyOf': [object_schema(PATTERN), prompt]}, 'maxItems': 3}
             return object_schema({**cls.fields, 'action': choice([action]),
                                   'references': options,
                                   'prompt_update': prompt})
@@ -247,7 +249,8 @@ class ResponseContract:
         if any(prompt_has_unexpected_japanese(text, literals) for text in copyable_prompt_texts(reply)):
             raise PromptLanguageError('コピー用のPromptに日本語が混入しました。現在のプロンプトは保持されています。', action)
         meta = {'anima_checkpoint': checkpoint}
-        snippets = [item for item in references if isinstance(item, dict) and item.keys() == REFERENCE.keys()]
+        snippets = [item for item in references if isinstance(item, dict)
+                    and item.keys() in (REFERENCE.keys(), PATTERN.keys())]
         if snippets:
             if any(any(not isinstance(s, str) for s in item.values()) for item in snippets):
                 raise RuntimeError(error)
@@ -256,7 +259,10 @@ class ResponseContract:
             if any(prompt_has_unexpected_japanese(example, literals) for example in examples):
                 raise PromptLanguageError('英語の参考例に日本語が混入しました。現在のプロンプトは保持されています。', action)
             if any(examples):
-                meta['prompt_references'] = [example for example in examples if example]
+                selected = [(item, example) for item, example in zip(snippets, examples) if example]
+                meta['prompt_references'] = [example for item, example in selected]
+                if any('name' in item for item, example in selected):
+                    meta['prompt_patterns'] = [item for item, example in selected]
                 reply = reference_explanation(reply, meta['prompt_references'])
         references = [item for item in references if item not in snippets]
         if action in ('qa', 'reference') and references:

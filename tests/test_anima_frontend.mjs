@@ -40,7 +40,9 @@ test('consultation tables, individual Copy, full alternatives and selected sourc
     const refs=['first person view\n\nShe sits across from the viewer.','fisheye\n\nThe windows curve outward.'];
     const reply='候補 | 効果\n--- | ---\npov | 対面の視点\n\n### 比較用の部分Prompt\n```text\nwindow light\n```\n<script>literal</script>';
     const message={id:2,role:'assistant',created_at:'2026-12-03 00:00:00',content:reply,
-      meta:{active_prompt:main,prompt_alternatives:options,prompt_alternative:options[0].prompt,prompt_references:refs}};
+      meta:{active_prompt:main,prompt_alternatives:options,prompt_alternative:options[0].prompt,prompt_references:refs,
+        prompt_patterns:[{name:'自然な対面',effect:'親密な視点。',tags:'first person view'},
+          {name:'魚眼',effect:'直線を曲げる | 広い空間\nを強調。',tags:'fisheye'}]}};
     const chat={id:'chat-id',messages:[message],active_prompt:{...main,message_id:2}};
     const sent=[];
     const context={scope:{signal:{aborted:false}},operation:action=>action(),runtime:{refresh:()=>{}},
@@ -53,7 +55,11 @@ test('consultation tables, individual Copy, full alternatives and selected sourc
     field('chat-input').value='制作相談';
     await field('chat-form').onsubmit({preventDefault(){}});
     const nodes=descendants(field('chat-messages'));
-    assert.equal(nodes.filter(node=>node.tagName==='table').length,1);
+    assert.equal(nodes.filter(node=>node.tagName==='table').length,2);
+    const comparison=nodes.filter(node=>node.tagName==='table')[1];
+    assert.ok(comparison.textContent.includes('B: 魚眼'));
+    assert.ok(comparison.textContent.includes('直線を曲げる ／ 広い空間 を強調。'));
+    assert.ok(comparison.textContent.includes('fisheye'));
     assert.equal(nodes.filter(node=>node.tagName==='script').length,0);
     const code=nodes.filter(node=>node.tagName==='code').map(node=>node.textContent);
     assert.ok(code.includes(refs[0]));assert.ok(code.includes(refs[1]));

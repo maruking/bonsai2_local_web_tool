@@ -95,7 +95,14 @@ export function setupChat(context, field, config) {
       index + 1, options.length > 1));
   }
 
-  function addReferences(target, references = []) {
+  function addReferences(target, references = [], patterns = []) {
+    if (patterns.length) {
+      const cell = value => String(value || '').replace(/\|/g, '／').replace(/\s+/g, ' ').trim();
+      const rows = patterns.map((item, index) => '| ' + String.fromCharCode(65 + index) + ': '
+        + cell(item.name) + ' | ' + cell(item.effect) + ' | ' + cell(item.tags) + ' |');
+      renderMarkdown(target, '| パターン | 意味・効果・用途 | タグ・英語表現の候補 |\n'
+        + '| --- | --- | --- |\n' + rows.join('\n'), codeBlock);
+    }
     references.forEach((value, index) => target.append(codeBlock('参考パターン ' + String.fromCharCode(65 + index)
       + ' · 部分Prompt', value)));
   }
@@ -164,7 +171,7 @@ export function setupChat(context, field, config) {
         };
         header.append(star);
         renderMarkdown(article, message.content, codeBlock);
-        addReferences(article, message.meta.prompt_references);
+        addReferences(article, message.meta.prompt_references, message.meta.prompt_patterns);
         const prompt = message.meta.active_prompt || message.shown_prompt;
         if (prompt) {
           if (message.meta.active_prompt) article.append(element('h3', '推奨案 · 完全版'));
@@ -234,7 +241,7 @@ export function setupChat(context, field, config) {
       row.append(button, element('small', date(favorite ? item.favorited_at : item.updated_at)));
       if (favorite) {
         row.append(element('p', item.content.slice(0, 100)));
-        addReferences(row, item.meta.prompt_references);
+        addReferences(row, item.meta.prompt_references, item.meta.prompt_patterns);
         const prompt = item.meta.active_prompt || item.shown_prompt;
         if (item.meta.prompt_alternative) row.append(element('h3', '推奨案'));
         if (prompt) addPrompts(row, prompt);
