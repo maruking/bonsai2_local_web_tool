@@ -9,7 +9,7 @@ from backend.repositories.chat import ANIMA_PRESET, ANIMA_REFERENCE_CONTEXT_LABE
 from .backend import LITERAL, allowed_tag, config, literal_tokens, negative_tags, normal_tag, positive_defaults
 from .prompt_state import (JAPANESE_SCRIPT, TAG_SPLIT, explanation, legacy_prompt, normalized, prompt_diff,
                            prompt_has_unexpected_japanese, requested_japanese_literals, same_prompt_option,
-                           copyable_prompt_texts, full_alternatives)
+                           copyable_prompt_texts, full_alternatives, same_reference_option, reference_summary)
 
 SYSTEM = PROJECT / 'config/features/anima_prompt.chat.system.txt'
 STRING = {'type': 'string'}
@@ -163,8 +163,7 @@ class ResponseContract:
             prompt = object_schema(prompt_fields)
             options = {'type': 'array', 'items': {'anyOf': [object_schema(PATTERN), prompt]}, 'maxItems': 3}
             return object_schema({**cls.fields, 'action': choice([action]),
-                                  'references': options,
-                                  'prompt_update': prompt})
+                                  'references': options, 'prompt_update': prompt})
 
         selected = None
         if match := EXPLICIT_FORMAT.search(request):
@@ -259,11 +258,27 @@ class ResponseContract:
             if any(prompt_has_unexpected_japanese(example, literals) for example in examples):
                 raise PromptLanguageError('英語の参考例に日本語が混入しました。現在のプロンプトは保持されています。', action)
             if any(examples):
-                selected = [(item, example) for item, example in zip(snippets, examples) if example]
-                meta['prompt_references'] = [example for item, example in selected]
-                if any('name' in item for item, example in selected):
-                    meta['prompt_patterns'] = [item for item, example in selected]
-                reply = reference_explanation(reply, meta['prompt_references'])
+                reply = reference_summary(
+                    reference_explanation(reply, [example for example in examples if example]), snippets)
+                selected = []
+                merged = []
+                for index, (item, example) in enumerate(zip(snippets, examples)):
+                    if not example:
+                        continue
+                    label = chr(65 + index)
+                    duplicate = next((entry for entry in selected if same_reference_option(entry[0], item)), None)
+                    if duplicate is not None:
+                        source = label + (f'（{item["name"]}）' if item.get('name') else '')
+                        target = duplicate[2] + (f'（{duplicate[0]["name"]}）' if duplicate[0].get('name') else '')
+                        merged.append(f'参考パターン{source}は{target}と同じ部分Promptのため統合しました。')
+                    else:
+                        selected.append((item, example, label))
+                meta['prompt_references'] = [example for item, example, label in selected]
+                meta['prompt_reference_labels'] = [label for item, example, label in selected]
+                if any('name' in item for item, example, label in selected):
+                    meta['prompt_patterns'] = [item for item, example, label in selected]
+                if merged:
+                    reply = '\n\n'.join(filter(None, (reply, '\n'.join(merged))))
         references = [item for item in references if item not in snippets]
         if action in ('qa', 'reference') and references:
             raise RuntimeError(error)

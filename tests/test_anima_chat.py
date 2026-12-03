@@ -15,7 +15,7 @@ from backend.services.chat import ChatService
 from backend.services.database import DatabaseFactory
 from features.anima_prompt.backend import config, variants
 from features.anima_prompt.chat import ResponseContract, profile
-from features.anima_prompt.prompt_state import prompt_diff
+from features.anima_prompt.prompt_state import prompt_diff, same_reference_option, reference_summary
 
 
 class AnimaChatTests(TestCase):
@@ -285,6 +285,79 @@ class AnimaChatTests(TestCase):
         self.assertIn('"label": "B"', context[-2]['content'])
         self.assertIn('収束する線', context[-2]['content'])
         self.assertIn(patterns[1]['example'], context[-2]['content'])
+
+    def test_duplicate_partial_patterns_keep_original_labels_and_history_aliases(self):
+        main = dict(positive='stone bridge, foreground rocks', negative='', constraints='',
+                    caption='Rocks frame the stone bridge.', quality_mode='auto', negative_mode='auto')
+        patterns = [dict(name='前景の岩', effect='手前の岩で奥行きを示す。',
+                         tags='foreground rocks, stone bridge', example='Rocks frame the stone bridge.'),
+                    dict(name='岩のフレーム', effect='手前の岩で奥行きを示す。',
+                         tags=' STONE BRIDGE,   foreground rocks ', example=' Rocks  frame the stone bridge. '),
+                    dict(name='遠景の岩', effect='遠くの岩でスケールを示す。',
+                         tags='distant rocks, stone bridge', example='Distant rocks stand beyond the stone bridge.')]
+        created, _ = self.send('石橋の奥行きを比較', '前景の岩を推奨します。', main, alternatives=patterns)
+        message = created['messages'][-1]
+        self.assertEqual(message['meta']['prompt_reference_labels'], ['A', 'C'])
+        self.assertEqual(message['meta']['prompt_patterns'], [patterns[0], patterns[2]])
+        self.assertEqual(len(message['meta']['prompt_references']), 2)
+        self.assertIn('B（岩のフレーム）はA（前景の岩）', message['content'])
+        self.chat.repository.set_favorite(self.id, message['id'], True)
+        favorite = self.chat.repository.favorites('', 0)[0]
+        self.assertEqual(favorite['meta']['prompt_reference_labels'], ['A', 'C'])
+        restored = self.chat.get(self.id)['messages'][-1]['meta']
+        for field in ('prompt_patterns', 'prompt_references', 'prompt_reference_labels'):
+            self.assertEqual(restored[field], message['meta'][field])
+        changed = dict(main, positive=patterns[2]['tags'], caption=patterns[2]['example'])
+        _, context = self.send('前回Cを採用して', '遠景の岩に変更しました。', changed, action='edit')
+        self.assertIn('"label": "C"', context[-2]['content'])
+        self.assertIn(patterns[2]['example'], context[-2]['content'])
+        self.assertIn('B（岩のフレーム）はA（前景の岩）', context[-2]['content'])
+
+    def test_identical_partial_patterns_do_not_inflate_single_choice(self):
+        snippet = dict(tags='window light, soft shadows', example='Soft daylight falls across her face.')
+        patterns = [dict(snippet, name=name, effect='柔らかい自然光。') for name in ('窓光', '自然光', '昼光')]
+        chat, _ = self.send('タグだけ比較', '窓光が適しています。', None,
+                            action='reference', alternatives=patterns)
+        self.assertEqual(len(chat['messages'][-1]['meta']['prompt_references']), 1)
+        self.assertEqual(chat['messages'][-1]['meta']['prompt_reference_labels'], ['A'])
+        self.assertIsNone(chat['active_prompt'])
+
+    def test_meaningful_partial_prompt_differences_are_not_deduplicated(self):
+        for left, right in [
+            ({'tags': 'low angle', 'example': 'The camera looks up.'},
+             {'tags': 'high angle', 'example': 'The camera looks down.'}),
+            ({'tags': 'window light', 'example': 'The lamp is on.'},
+             {'tags': 'window light', 'example': 'The lamp is not on.'}),
+            ({'tags': '(soft light:1.1)', 'example': ''}, {'tags': '(soft light:1.2)', 'example': ''}),
+            ({'tags': '', 'example': 'The viewer stands left of the subject.'},
+             {'tags': '', 'example': 'The viewer stands right of the subject.'}),
+        ]:
+            with self.subTest(left=left, right=right):
+                self.assertFalse(same_reference_option(left, right))
+
+    def test_reply_removes_only_verbatim_candidate_descriptions_kept_in_table(self):
+        main = dict(positive='watercolor, river', negative='', constraints='', caption='A river in watercolor.',
+                    quality_mode='auto', negative_mode='auto')
+        patterns = [dict(name='にじみ', effect='色が混ざり、輪郭が柔らかくなります。',
+                         tags='wet on wet', example='Wet washes soften the river.'),
+                    dict(name='紙の粒感', effect='紙の質感と素朴さを強調します。',
+                         tags='paper texture', example='The paper grain remains visible.')]
+        reply = ('水彩画の相談です。\n\n1. **にじみ**：色が混ざり、輪郭が柔らかくなります。\n'
+                 '2. **紙の粒感**：紙の質感と素朴さを強調します。\n\n'
+                 'にじみを推奨します。川の流れを柔らかく表せるためです。\n'
+                 '注意：人物の輪郭を保つ場合は紙の粒感も役立ちます。\n'
+                 'にじみ：独自の補足説明は残します。')
+        chat, _ = self.send('水彩画の表現を比較', reply, main, alternatives=patterns)
+        message = chat['messages'][-1]
+        self.assertEqual(message['meta']['prompt_patterns'], patterns)
+        self.assertNotIn('1. **にじみ**', message['content'])
+        self.assertNotIn('2. **紙の粒感**', message['content'])
+        self.assertIn('にじみを推奨します。', message['content'])
+        self.assertIn('注意：人物の輪郭', message['content'])
+        self.assertIn('独自の補足説明は残します。', message['content'])
+        fence = chr(96) * 3
+        copyable = f'{fence}text\nPaper: The grain remains visible.\n{fence}'
+        self.assertEqual(reference_summary(copyable, [dict(name='Paper', effect='The grain remains visible.')]), copyable)
 
     def test_two_complete_alternatives_restore_edit_show_and_favorite_independently(self):
         main = dict(positive='1girl, white shirt, cafe', negative='extra fingers', constraints='',

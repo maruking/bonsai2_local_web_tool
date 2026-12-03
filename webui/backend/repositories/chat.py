@@ -39,9 +39,12 @@ class ChatRepository:
                 references = meta.get('prompt_references')
                 if references:
                     patterns = meta.get('prompt_patterns')
+                    labels = meta.get('prompt_reference_labels', [])
                     content += ANIMA_REFERENCE_CONTEXT_LABEL + (
-                        json.dumps([dict(label=chr(65 + index), **item) for index, item in enumerate(patterns)],
-                                   ensure_ascii=False) if patterns else '\n\n'.join(references))
+                        json.dumps([dict(label=labels[index] if index < len(labels) else chr(65 + index), **item)
+                                    for index, item in enumerate(patterns)], ensure_ascii=False) if patterns else
+                        json.dumps([{'label': label, 'prompt': prompt} for label, prompt in zip(labels, references)],
+                                   ensure_ascii=False) if labels else '\n\n'.join(references))
                 alternatives = [item['prompt'] for item in meta.get('prompt_alternatives', [])]
                 if not alternatives and meta.get('prompt_alternative'):
                     alternatives = [meta['prompt_alternative']]

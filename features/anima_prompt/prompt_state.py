@@ -83,6 +83,45 @@ def same_prompt_option(main, alternative, main_format, alternative_format):
             and SequenceMatcher(None, old_text, new_text, autojunk=False).ratio() >= .94)
 
 
+def same_reference_option(main, alternative):
+    def as_prompt(item):
+        tags, prose = item['tags'].strip(), item['example'].strip()
+        return ({'positive': '\n\n'.join(filter(None, (tags, prose))), 'negative': ''},
+                'hybrid' if tags and prose else 'tags' if tags else 'natural')
+    left, left_format = as_prompt(main)
+    right, right_format = as_prompt(alternative)
+    return same_prompt_option(left, right, left_format, right_format)
+
+
+def reference_summary(reply, patterns):
+    """Remove only candidate explanations already present verbatim in the table."""
+    comparisons = []
+    for item in patterns:
+        if item.get('name') and item.get('effect', '').strip():
+            prefix = re.compile(r'^\s*(?:(?:[-+*]|\d+[.)])\s+)?(?:\*\*)?'
+                                + re.escape(item['name']) + r'(?:\*\*)?\s*[:：]\s*(.*)$')
+            comparisons.append((prefix, normalized(item['effect'])))
+    lines = []
+    fence = None
+    for line in reply.splitlines():
+        marker = re.match(r'^\s*(`{3,}|~{3,})(.*)$', line)
+        if marker:
+            if fence is None:
+                fence = marker[1]
+            elif marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+            lines.append(line)
+            continue
+        if fence is not None:
+            lines.append(line)
+            continue
+        if any((match := prefix.fullmatch(line)) and normalized(match[1]) == effect
+               for prefix, effect in comparisons):
+            continue
+        lines.append(line)
+    return '\n'.join(lines).strip()
+
+
 def legacy_prompt(reply):
     blocks = list(LABELED.finditer(reply))
     if [block[1].lower() for block in blocks] != ['positive', 'negative']:
