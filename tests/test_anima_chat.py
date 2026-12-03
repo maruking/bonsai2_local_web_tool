@@ -13,6 +13,7 @@ sys.path.insert(0, str(PROJECT))
 from backend.repositories.chat import ANIMA_PRESET, ChatRepository
 from backend.services.chat import ChatService
 from backend.services.database import DatabaseFactory
+from features.anima_prompt.backend import config, variants
 from features.anima_prompt.chat import ResponseContract, profile
 from features.anima_prompt.prompt_state import prompt_diff
 
@@ -32,8 +33,13 @@ class AnimaChatTests(TestCase):
         self.chat = self.normal.for_anima(profile, ResponseContract)
         self.id = self.chat.create(ANIMA_PRESET)['id']
 
-    def send(self, text, reply, update, finish='stop', show_active=False, source=None):
+    def send(self, text, reply, update, finish='stop', *, action=None, source=None, references=(),
+             checkpoint=None, alternative=None, source_alternative=False, repaired=None):
         captured = []
+        action = action or ('create' if update is not None else 'qa')
+        if isinstance(update, dict) and set(update) >= {'positive', 'negative', 'constraints'}:
+            update = dict({'caption': '', 'quality_mode': 'off', 'negative_mode': 'exact'}, **update)
+        options = ([alternative] if alternative else [{'tags': value, 'example': ''} for value in references])
 
         def endpoint(request, timeout):
             body = json.loads(request.data)
@@ -41,13 +47,17 @@ class AnimaChatTests(TestCase):
                 prune = '古い会話' in body['content'] and '遠近法とは？' in body['content']
                 return io.StringIO(json.dumps({'tokens': [0] * (7700 if prune else 10)}))
             captured.extend(body['messages'])
-            output = json.dumps({'reply': reply, 'prompt_update': update, 'show_active': show_active}, ensure_ascii=False)
+            repair_requested = 'Translate accidental Japanese' in body['messages'][0]['content']
+            result = repaired if repair_requested and repaired is not None else update
+            output = json.dumps(dict(reply=reply, prompt_update=result, action=action, references=options),
+                                ensure_ascii=False)
             event = {'choices': [{'delta': {'content': output}, 'finish_reason': finish}]}
             return io.BytesIO(b'data: ' + json.dumps(event).encode() + b'\n')
 
         with patch('backend.services.chat.urllib.request.urlopen', side_effect=endpoint), \
                 patch('backend.services.chat.metrics', return_value={}):
-            response = self.chat.generate({'chat_id': self.id, 'content': text, 'source_message_id': source})
+            response = self.chat.generate({'chat_id': self.id, 'content': text, 'source_message_id': source,
+                                           'checkpoint': checkpoint, 'source_alternative': source_alternative})
         return response['chat'], captured
 
     def test_full_reply_blocks_are_saved_once_only_on_explicit_creation(self):
@@ -60,17 +70,19 @@ class AnimaChatTests(TestCase):
         qa, _ = self.send('例の意味は？', blocks, None)
         self.assertIsNone(qa['active_prompt'])
         self.assertIn('recoverable_prompt', qa['messages'][-1])
-        created, _ = self.send('画像のプロンプトを作って', '説明\n\n' + blocks + '\n\n' + example, None)
+        created, _ = self.send('画像のプロンプトを作って', '説明\n\n' + blocks + '\n\n' + example, None,
+                               action='create', checkpoint='aesthetic')
         self.assertEqual(created['active_prompt']['positive'], positive)
-        self.assertEqual(created['active_prompt']['negative'], negative)
+        self.assertIn(negative, created['active_prompt']['negative'])
         self.assertEqual(created['messages'][-1]['content'], '説明\n\n' + example)
 
     def test_hybrid_caption_is_saved_in_the_same_copyable_positive(self):
         caption = 'An adult woman sits in a café. She looks at the viewer.'
-        prompt = dict(positive='1girl, sitting, cafe', caption=caption, negative='', constraints='')
-        reply = f'説明\n\npositive: "{prompt["positive"]}"\n\ncaption: "{caption}"'
+        tags = '1girl, sitting, cafe'
+        prompt = dict(positive=tags + '\n\n' + caption, caption=caption, negative='', constraints='')
+        reply = f'説明\n\npositive: "{tags}"\n\ncaption: "{caption}"'
         created, _ = self.send('成人女性のプロンプトを作って', reply, prompt)
-        self.assertEqual(created['active_prompt']['positive'], prompt['positive'] + '\n\n' + caption)
+        self.assertEqual(created['active_prompt']['positive'], tags + '\n\n' + caption)
         self.assertNotIn('caption', created['active_prompt'])
         self.assertEqual(created['messages'][-1]['content'], '説明')
 
@@ -80,9 +92,10 @@ class AnimaChatTests(TestCase):
                         negative='extra fingers', constraints='Maintain the cafe and costume.')
         tags, caption = original['positive'].split('\n\n')
         created, _ = self.send('作って', '説明', dict(original, positive=tags, caption=caption))
-        edits = {'edits': [dict(field='positive', before='from below', after='from above'),
-                           dict(field='positive', before='looks up', after='looks down')]}
-        edited, _ = self.send('カメラ角度だけ変更して', '変更しました。', edits)
+        revised = dict(positive=tags.replace('from below', 'from above'),
+                       caption=caption.replace('looks up', 'looks down'),
+                       negative='', constraints='', quality_mode='inherit', negative_mode='inherit')
+        edited, _ = self.send('カメラ角度だけ変更して', '変更しました。', revised, action='edit')
         expected = original['positive'].replace('from below', 'from above').replace('looks up', 'looks down')
         self.assertEqual(edited['active_prompt']['positive'], expected)
         self.assertEqual(edited['active_prompt']['negative'], original['negative'])
@@ -92,15 +105,17 @@ class AnimaChatTests(TestCase):
         self.assertEqual(msg['prompt_diff'], {'positive': dict(
             added=['from above'], removed=['from below'], formatting_only=False,
             prose=[dict(before='The camera looks up.', after='The camera looks down.')])})
-        with self.assertRaises(RuntimeError):
-            self.send('角度だけもう一度変更', '再生成', original)
-        with self.assertRaises(RuntimeError):
-            self.send('角度だけもう一度変更', '不一致', edits)
-        with self.assertRaises(RuntimeError):
-            self.send('新しい帽子を追加して', '無関係な再生成', original)
+        with self.assertRaisesRegex(RuntimeError, '完全な更新結果'):
+            self.send('角度だけもう一度変更', '不完全な更新', None, action='edit')
         self.assertEqual(self.chat.get(self.id), edited)
         diff = prompt_diff(dict(positive='a, b', negative=''), dict(positive='b,  a', negative=''))
         self.assertTrue(diff['positive']['formatting_only'])
+        fragment = prompt_diff(dict(positive='1girl, eye level\n\nFacing the viewer, eye level', negative=''),
+                               dict(positive='1girl, from above\n\nFacing the viewer, from above', negative=''),
+                               'hybrid', 'hybrid')
+        self.assertEqual(fragment['positive']['added'], ['from above'])
+        self.assertEqual(fragment['positive']['prose'], [
+            {'before': 'Facing the viewer, eye level', 'after': 'Facing the viewer, from above'}])
 
     def test_select_old_prompt_keeps_original_message_unchanged(self):
         fence = chr(96) * 3
@@ -110,14 +125,14 @@ class AnimaChatTests(TestCase):
         repo.save_turn(self.id, '旧バージョンで生成', reply, {})
         source = self.chat.get(self.id)['messages'][-1]['id']
         self.send('別のプロンプトを作って。Tags Only', '新規', dict(positive='city', negative='', constraints=''))
-        edits = {'edits': [dict(field='positive', before='from below', after='from above')]}
-        restored, context = self.send('以前の構図のカメラだけ直して', '変更しました', edits, source=source)
+        revised = dict(positive='1girl, from above, close-up', negative='extra fingers', constraints='')
+        restored, context = self.send('以前の構図のカメラだけ直して', '変更しました', revised, action='edit', source=source)
         self.assertIn('1girl, from below, close-up', context[0]['content'])
         self.assertEqual(restored['active_prompt']['positive'], '1girl, from above, close-up')
         self.assertEqual(restored['messages'][1]['meta'], {})
         self.assertEqual(restored['messages'][1]['content'], reply)
         with self.assertRaisesRegex(ValueError, '編集元'):
-            self.send('角度だけ変えて', '不正な参照', edits, source=source - 1)
+            self.send('角度だけ変えて', '不正な参照', revised, action='edit', source=source - 1)
 
     def test_active_prompt_survives_history_trimming_and_failed_response(self):
         prompt = dict(positive='woman in a café, reaching forward', negative='blur', constraints='衣装を維持')
@@ -129,16 +144,92 @@ class AnimaChatTests(TestCase):
         self.assertIn(prompt['constraints'], context[0]['content'])
         with self.assertRaisesRegex(RuntimeError, '回答を確認できません'):
             self.send('カメラを変更', '不完全な応答', dict(prompt, positive='damaged'), finish='length')
-        with self.assertRaisesRegex(RuntimeError, '回答を確認できません'):
+        with self.assertRaisesRegex(RuntimeError, '完全な更新結果'):
             self.send('カメラを変更', '不正な応答', {'positive': 'damaged'})
         self.assertEqual(self.chat.get(self.id), qa)
-        shown, _ = self.send('今のPromptを表示して', '現在のPromptです。', None, show_active=True)
+        shown, _ = self.send('今のPromptを表示して', '現在のPromptです。', None, action='show')
         message = shown['messages'][-1]
         self.assertEqual(shown['active_prompt'], created['active_prompt'])
         self.assertEqual(message['shown_prompt'], prompt)
         self.assertNotIn('active_prompt', message['meta'])
         self.chat.repository.set_favorite(self.id, message['id'], True)
         self.assertEqual(self.chat.repository.favorites('café', 0)[0]['shown_prompt'], prompt)
+
+    def test_checkpoint_defaults_match_creator_and_explicit_overrides_win(self):
+        settings = config()
+        scene = dict(tags=[dict(text='1girl', kind='count')], natural_language='An adult woman sits.',
+                     negative_candidates=['extra fingers'])
+        expected = variants(scene, settings['profiles'])
+        model = dict(positive='1girl', caption=scene['natural_language'], negative='extra fingers',
+                     constraints='', quality_mode='auto', negative_mode='auto')
+        for checkpoint in settings['profiles']:
+            with self.subTest(checkpoint=checkpoint):
+                chat, _ = self.send('新しい画像', '説明', model, checkpoint=checkpoint)
+                self.assertEqual(chat['checkpoint'], checkpoint)
+                prompt = chat['active_prompt']
+                self.assertEqual({k: prompt[k] for k in ('positive', 'negative')}, expected[checkpoint]['hybrid'])
+        chat, _ = self.send('品質とNegativeを指定', '説明', dict(model, positive='good quality, score_8, 1girl, GOOD QUALITY',
+                                                             negative='text only', negative_mode='exact'), checkpoint='base')
+        self.assertEqual(chat['active_prompt']['positive'].splitlines()[0], 'good quality, score_8, 1girl')
+        self.assertEqual(chat['active_prompt']['negative'], 'text only')
+        disabled, _ = self.send('デフォルトなし', '説明', dict(model, quality_mode='off', negative_mode='off'), checkpoint='base')
+        self.assertTrue(disabled['active_prompt']['positive'].startswith('1girl\n\n'))
+        self.assertEqual(disabled['active_prompt']['negative'], '')
+
+    def test_reference_is_copyable_in_history_without_changing_active_prompt(self):
+        created, _ = self.send('作って', '説明', dict(positive='1girl, cafe', negative='', constraints=''))
+        examples = ['eye level, warm lighting', 'The viewer looks across the table.']
+        # An inconsistent payload accompanying a reference action still cannot overwrite the saved prompt.
+        reply = '例です。\n\nReference examples:\n' + '\n\n'.join(examples)
+        suggested, _ = self.send('参考タグを出して', reply, {'positive': 'wrong'}, action='reference', references=examples)
+        self.assertEqual(suggested['active_prompt'], created['active_prompt'])
+        self.assertEqual(suggested['messages'][-1]['meta']['prompt_references'], examples)
+        self.assertEqual(suggested['messages'][-1]['content'], '例です。')
+        _, context = self.send('その意味は？', '意味を説明します。', None)
+        self.assertIn(examples[0], context[-2]['content'])
+
+    def test_recommended_full_prompt_advances_and_alternative_is_selectable(self):
+        original = dict(positive='1 girl, white shirt, cafe', negative='', constraints='',
+                        caption='An adult woman sits in a café.', quality_mode='auto', negative_mode='auto')
+        main = dict(original, positive='1girl, white shirt, cafe, from above',
+                    caption='An adult woman sits in a café, viewed from above.')
+        alternate = dict(original, positive='1girl, white shirt, cafe, eye level',
+                         caption='An adult woman sits in a café, viewed at eye level.')
+        first, _ = self.send('白い服で作って', '新規', original)
+        self.assertIn('1girl', first['active_prompt']['positive'])
+        second, _ = self.send('視点の案は？', 'おすすめは上からです。', main, action='edit', alternative=alternate)
+        msg = second['messages'][-1]
+        self.assertEqual(second['active_prompt']['message_id'], msg['id'])
+        self.assertIn('from above', second['active_prompt']['positive'])
+        self.assertIn('score_7', msg['meta']['prompt_alternative']['positive'])
+        self.assertEqual(msg['meta']['prompt_alternative']['negative'], first['active_prompt']['negative'])
+        shown, _ = self.send('別案を表示', '別案です。', None, action='show', source=msg['id'], source_alternative=True)
+        self.assertEqual(shown['messages'][-1]['shown_prompt'], msg['meta']['prompt_alternative'])
+        self.chat.repository.set_favorite(self.id, shown['messages'][-1]['id'], True)
+        self.assertEqual(self.chat.repository.favorites('eye level', 0)[0]['shown_prompt'], msg['meta']['prompt_alternative'])
+        third, context = self.send('奥行きを足して', '前景を追加しました。',
+                                   dict(main, positive=main['positive'] + ', foreground plant'), action='edit',
+                                   alternative=dict(main, positive='from above, cafe, white shirt, 1girl, foreground plant'))
+        self.assertIn('from above', context[0]['content'])
+        self.assertNotIn('prompt_alternative', third['messages'][-1]['meta'])
+        self.assertIn('foreground plant', third['active_prompt']['positive'])
+
+    def test_retries_mixed_language_once_and_keeps_user_literals(self):
+        initial = dict(positive='1girl, cafe', negative='', constraints='', caption='An adult woman sits.', quality_mode='off',
+                       negative_mode='off')
+        self.send('カフェで作って', '新規', initial)
+        wrong = dict(initial, positive='1girl, cafe, first人称', caption='She is seen from 上から view.')
+        right = dict(initial, positive='1girl, cafe, first-person view, <lora:花子:1>',
+                     caption='The sign reads 喫茶店. She sits opposite the viewer.')
+        edited, trace = self.send('一人称にして。看板には「喫茶店」と書いて。<lora:花子:1>', '修正しました。',
+                                  wrong, action='edit', repaired=right)
+        self.assertEqual(sum(message['role'] == 'system' for message in trace), 2)
+        self.assertTrue(edited['messages'][-1]['meta']['prompt_language_retry'])
+        self.assertIn('喫茶店', edited['active_prompt']['positive'])
+        self.assertIn('<lora:花子:1>', edited['active_prompt']['positive'])
+        with self.assertRaisesRegex(RuntimeError, '日本語が混入'):
+            self.send('「上から」の角度に変更して', '修正', wrong, action='edit')
+        self.assertEqual(self.chat.get(self.id), edited)
 
     def test_history_hides_empty_chats_until_a_reply_is_saved(self):
         normal_id = self.normal.create('general')['id']

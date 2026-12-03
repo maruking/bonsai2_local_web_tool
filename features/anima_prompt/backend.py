@@ -78,6 +78,20 @@ def unique(items):
     return list(dict.fromkeys(items))
 
 
+def allowed_tag(checkpoint, tag):
+    return checkpoint != 'aesthetic' or not SCORE.fullmatch(tag)
+
+
+def positive_defaults(profile, requested):
+    quality = [] if requested.intersection(QUALITY) else profile['quality']
+    score = [] if any(SCORE.fullmatch(tag) for tag in requested) else profile['score']
+    return quality + score
+
+
+def negative_tags(checkpoint, candidates, excluded):
+    return unique([tag for tag in candidates if allowed_tag(checkpoint, tag) and tag not in excluded])
+
+
 def literal_tokens(instruction, negative_candidates):
     negative = {token.casefold() for text in negative_candidates for token in LITERAL.findall(text)}
     tokens = [match.group() for match in LITERAL.finditer(instruction) if match.group().casefold() not in negative]
@@ -136,23 +150,17 @@ def normalize(result, instruction):
 def variants(result, profiles):
     output = {}
     for ident, profile in profiles.items():
-        remove_score = ident == 'aesthetic'
-        allowed = lambda text: not (remove_score and SCORE.fullmatch(text))
-        tags = [tag for tag in result['tags'] if allowed(tag['text'])]
-        defaults = profile['quality'] + profile['score']
+        tags = [tag for tag in result['tags'] if allowed_tag(ident, tag['text'])]
         requested = {tag['text'] for tag in tags}
-        if requested.intersection(QUALITY):
-            defaults = [tag for tag in defaults if tag not in QUALITY]
-        if any(SCORE.fullmatch(tag) for tag in requested):
-            defaults = [tag for tag in defaults if not SCORE.fullmatch(tag)]
+        defaults = positive_defaults(profile, requested)
         tag_text = ', '.join(unique(defaults + [tag['text'] for tag in tags]))
         natural_prefix = unique(defaults + [tag['text'] for tag in tags
                                 if tag['kind'] in ('artist', 'literal') or tag['text'] in QUALITY
                                 or SCORE.fullmatch(tag['text']) or tag['text'] in {'safe', 'sensitive', 'nsfw', 'explicit'}])
         natural = result['natural_language']
         natural_text = ', '.join(natural_prefix) + '. ' + natural if natural_prefix else natural
-        negative = ', '.join(unique([tag for tag in profile['negative'] + result['negative_candidates']
-                                     if allowed(tag) and tag not in requested and tag not in defaults])) if profile['use_negative'] else ''
+        negative = ', '.join(negative_tags(ident, profile['negative'] + result['negative_candidates'],
+                                           requested.union(defaults))) if profile['use_negative'] else ''
         output[ident] = {
             'tags': dict(positive=tag_text, negative=negative),
             'natural': dict(positive=natural_text, negative=negative),

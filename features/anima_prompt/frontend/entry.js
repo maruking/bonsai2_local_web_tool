@@ -6,7 +6,9 @@ import {setupChat} from './chat.js';
 export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context => {
   const {root, scope, api} = context;
   const field = name => root.querySelector('#anima-' + name);
-  const chat = setupChat(context, field);
+  const service = createService(api);
+  const config = await service.settings();
+  const chat = setupChat(context, field, config);
   let workspace = 'creator';
   function switchWorkspace(next) {
     workspace = next;
@@ -18,8 +20,6 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
   }
   field('creator-tab').onclick = () => switchWorkspace('creator');
   field('chat-tab').onclick = () => switchWorkspace('chat');
-  const service = createService(api);
-  const config = await service.settings();
   const checkpoint = field('checkpoint'), format = field('format');
   const instruction = field('instruction'), preview = field('preview');
   const output = {positive: field('positive'), negative: field('negative')};

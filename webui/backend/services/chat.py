@@ -59,20 +59,8 @@ class ChatService:
             history = self.repository.recent_messages(chat_id, cfg)
             system = chosen['system']
             if contract:
-                session = self.get(chat_id)
-                active = session['active_prompt']
-                source_id = payload.get('source_message_id')
-                if source_id is not None:
-                    if type(source_id) is not int:
-                        raise ValueError('編集元の指定が不正です。')
-                    source = next((m for m in session['messages'] if m['id'] == source_id), {})
-                    prompt = source.get('recoverable_prompt') or source.get('meta', {}).get('active_prompt')
-                    if not prompt:
-                        raise ValueError('この会話に指定された編集元のプロンプトがありません。')
-                    active = prompt | {'message_id': source_id}
-                schema = contract.schema_for(active, content)
-                system += '\n\nCurrent Active Prompt (JSON data):\n' + json.dumps(active, ensure_ascii=False)
-                system += '\nTurn contract for this request: ' + contract.turn_instruction(schema)
+                context, schema, *turn = contract.prepare(self.get(chat_id), payload)
+                system += context
             prefix = [{'role': 'system', 'content': system}]
             current = [{'role': 'user', 'content': content.strip()}]
             messages = prefix + history + current
@@ -103,41 +91,49 @@ class ChatService:
                 body['response_format'] = {'type': 'json_schema', 'json_schema':
                     {'name': ANIMA_PRESET, 'strict': True, 'schema': schema}}
                 body['presence_penalty'] = 0
-            req = urllib.request.Request(cfg['inference_url'], json.dumps(body, ensure_ascii=False).encode(),
-                                         {'Content-Type': 'application/json'})
-            began = time.perf_counter()
-            answer, ttft, usage, timings, finish = '', None, {}, {}, None
-            with urllib.request.urlopen(req, timeout=600) as response:
-                for line in response:
-                    checkpoint();self.runtime.touch()
-                    if not line.startswith(b'data: ') or line.strip() == b'data: [DONE]':
-                        continue
-                    event = json.loads(line[6:])
-                    usage = event.get('usage') or usage
-                    timings = event.get('timings') or timings
-                    for choice in event.get('choices', []):
-                        delta = choice.get('delta') or {}
-                        piece = delta.get('content') or ''
-                        if piece and ttft is None:
-                            ttft = time.perf_counter() - began
-                        answer += piece
-                        finish = choice.get('finish_reason') or finish
-            elapsed = time.perf_counter() - began
-            if not answer:
-                raise RuntimeError('Model returned no visible text')
-            meta = {'ttft_seconds': ttft, 'latency_seconds': elapsed,
-                    'tokens_per_second': timings.get('predicted_per_second'), 'usage': usage,
-                    'finish_reason': finish, 'cold_start': start['startup']}
+            def complete(request_body):
+                req = urllib.request.Request(cfg['inference_url'], json.dumps(request_body, ensure_ascii=False).encode(),
+                                             {'Content-Type': 'application/json'})
+                began = time.perf_counter()
+                answer, ttft, usage, timings, finish = '', None, {}, {}, None
+                with urllib.request.urlopen(req, timeout=600) as response:
+                    for line in response:
+                        checkpoint();self.runtime.touch()
+                        if not line.startswith(b'data: ') or line.strip() == b'data: [DONE]':
+                            continue
+                        event = json.loads(line[6:])
+                        usage = event.get('usage') or usage
+                        timings = event.get('timings') or timings
+                        for choice in event.get('choices', []):
+                            delta = choice.get('delta') or {}
+                            piece = delta.get('content') or ''
+                            if piece and ttft is None:
+                                ttft = time.perf_counter() - began
+                            answer += piece
+                            finish = choice.get('finish_reason') or finish
+                elapsed = time.perf_counter() - began
+                if not answer:
+                    raise RuntimeError('Model returned no visible text')
+                return answer, {'ttft_seconds': ttft, 'latency_seconds': elapsed,
+                                'tokens_per_second': timings.get('predicted_per_second'), 'usage': usage,
+                                'finish_reason': finish, 'cold_start': start['startup']}
+
+            answer, meta = complete(body)
             if contract:
-                answer, update, show_active = contract.parse(answer, finish, active, content)
-                if update:
-                    meta['active_prompt'] = update
-                    if active:
-                        meta['source_prompt_message_id'] = active['message_id']
-                if show_active:
-                    if not active:
-                        raise RuntimeError('表示できるActive Promptがありません。')
-                    meta['shown_prompt_message_id'] = active['message_id']
+                try:
+                    answer, prompt_meta = contract.parse(answer, meta['finish_reason'], *turn)
+                except contract.retryable_error as error:
+                    retry_messages = [{'role': 'system', 'content': system + contract.retry_instruction}, *messages[1:]]
+                    if token_count(retry_messages) + max_tokens + 256 > 8192:
+                        raise
+                    retry_format = {'type': 'json_schema', 'json_schema': {
+                        'name': ANIMA_PRESET, 'strict': True, 'schema': contract.retry_schema(schema, error),
+                    }}
+                    raw, retry_meta = complete({**body, 'messages': retry_messages, 'response_format': retry_format})
+                    answer, prompt_meta = contract.parse(raw, retry_meta['finish_reason'], *turn)
+                    retry_meta['latency_seconds'] += meta['latency_seconds']
+                    meta = {**retry_meta, 'prompt_language_retry': True}
+                meta.update(prompt_meta)
                 self.repository.save_turn(chat_id, content.strip(), answer, meta)
             else:
                 self.repository.save_message(chat_id, 'user', content.strip())

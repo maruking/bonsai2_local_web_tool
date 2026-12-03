@@ -9,12 +9,20 @@ const element = (tag, value) => {
   return node;
 };
 
-export function setupChat(context, field) {
+export function setupChat(context, field, config) {
   const service = createChatService(context.api);
   const node = name => field('chat-' + name);
   const input = node('input'), list = node('list'), messages = node('messages');
   const search = node('search'), more = node('more'), error = node('error');
   const status = node('status');
+  const checkpoint = node('checkpoint');
+  for (const [id, profile] of Object.entries(config.profiles)) checkpoint.add(new Option(profile.label, id));
+  function selectCheckpoint(id) {
+    checkpoint.value = Object.hasOwn(config.profiles, id) ? id : config.default_checkpoint;
+    node('profile-note').textContent = config.profiles[checkpoint.value].note || '';
+  }
+  checkpoint.onchange = () => selectCheckpoint(checkpoint.value);
+  selectCheckpoint(config.default_checkpoint);
   let chat, pendingId, view = 'history', offset = 0, listVersion = 0, searchTimer;
   let editSource;
   let busy = false;
@@ -26,10 +34,11 @@ export function setupChat(context, field) {
     node('toggle-sidebar').textContent = sidebar.hidden ? '履歴を表示' : '履歴を隠す';
   };
 
-  function selectSource(message) {
-    editSource = message;
+  function selectSource(message, alternative = false) {
+    editSource = message ? {id: message.id, alternative} : undefined;
     node('edit-source').hidden = !message;
-    node('edit-source-label').textContent = message ? '編集元に選んだ回答 · ' + date(message.created_at) : '';
+    node('edit-source-label').textContent = message
+      ? (alternative ? '編集元に選んだ別案 · ' : '編集元に選んだ回答 · ') + date(message.created_at) : '';
     if (message) input.focus();
   }
   node('clear-source').onclick = () => selectSource(undefined);
@@ -61,6 +70,25 @@ export function setupChat(context, field) {
 
   function addPrompts(target, prompt) {
     target.append(codeBlock('Positive Prompt', prompt.positive), codeBlock('Negative Prompt', prompt.negative));
+  }
+
+  function addAlternative(target, prompt, message) {
+    if (!prompt) return;
+    const group = element('section');
+    group.setAttribute('aria-label', '別案');
+    group.append(element('h3', '別案'));
+    addPrompts(group, prompt);
+    if (message) {
+      const select = element('button', 'この別案を編集元にする');
+      select.type = 'button';
+      select.onclick = () => selectSource(message, true);
+      group.append(select);
+    }
+    target.append(group);
+  }
+
+  function addReferences(target, references = []) {
+    references.forEach((value, index) => target.append(codeBlock('参考例 ' + (index + 1), value)));
   }
 
   function renderDiff(diff) {
@@ -128,11 +156,16 @@ export function setupChat(context, field) {
         header.append(star);
         renderMarkdown(article, message.content, codeBlock);
         const prompt = message.meta.active_prompt || message.shown_prompt;
-        if (prompt) addPrompts(article, prompt);
+        if (prompt) {
+          if (message.meta.prompt_alternative) article.append(element('h3', '推奨案'));
+          addPrompts(article, prompt);
+        }
+        addAlternative(article, message.meta.prompt_alternative, message);
+        addReferences(article, message.meta.prompt_references);
         if (message.prompt_diff && Object.keys(message.prompt_diff).length) {
           article.append(renderDiff(message.prompt_diff));
         }
-        if (message.recoverable_prompt && !prompt) {
+        if (message.recoverable_prompt || (message.meta.active_prompt && message.id !== chat?.active_prompt?.message_id)) {
           const restore = element('button', 'このプロンプトを編集元にする');
           restore.type = 'button';
           restore.onclick = () => selectSource(message);
@@ -153,6 +186,7 @@ export function setupChat(context, field) {
 
   function syncBusy() {
     for (const name of ['new', 'send']) node(name).disabled = busy;
+    checkpoint.disabled = busy;
     input.readOnly = busy;
     list.inert = busy;
     messages.inert = busy;
@@ -192,7 +226,10 @@ export function setupChat(context, field) {
       if (favorite) {
         row.append(element('p', item.content.slice(0, 100)));
         const prompt = item.meta.active_prompt || item.shown_prompt;
+        if (item.meta.prompt_alternative) row.append(element('h3', '推奨案'));
         if (prompt) addPrompts(row, prompt);
+        addAlternative(row, item.meta.prompt_alternative);
+        addReferences(row, item.meta.prompt_references);
       }
       list.append(row);
     }
@@ -213,6 +250,7 @@ export function setupChat(context, field) {
       if (previous !== id) {
         if (previous) input.value = '';
         selectSource(undefined);
+        selectCheckpoint(chat.checkpoint);
       }
       renderChat();
       return true;
@@ -252,7 +290,7 @@ export function setupChat(context, field) {
         pendingId = undefined;
       }
       try {
-        const response = await service.send(chat.id, content, editSource?.id);
+        const response = await service.send(chat.id, content, editSource, checkpoint.value);
         chat = response.chat;
         if (response.meta.active_prompt) selectSource(undefined);
         input.value = '';

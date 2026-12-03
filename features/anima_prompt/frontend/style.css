@@ -78,6 +78,9 @@
 .anima-chat-diff li { margin-bottom: 4px; }
 #anima-chat-edit-source { margin-bottom: 10px; }
 #anima-chat-edit-source button { margin-left: 6px; }
+.anima-chat-profile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
+.anima-chat-profile select { width: auto; max-width: 100%; margin: 0; }
+.anima-chat-profile small:empty { display: none; }
 #anima-chat-form { margin-top: 14px; }
 #anima-chat-messages:empty + #anima-chat-form { margin-top: 0; }
 #anima-chat-form [role="status"]:empty { display: none; }

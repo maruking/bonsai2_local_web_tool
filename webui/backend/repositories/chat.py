@@ -3,6 +3,7 @@ import json
 from backend.core.config import DATA, RESULTS
 
 ANIMA_PRESET = 'anima_prompt_chat'
+ANIMA_REFERENCE_CONTEXT_LABEL = '\n\nReference examples:\n'
 
 class ChatRepository:
     def __init__(self, connect, *, anima=False):
@@ -28,14 +29,19 @@ class ChatRepository:
 
     def recent_messages(self, chat_id, cfg):
         with self.connect() as con:
-            rows = list(con.execute('SELECT role,content FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT ?',
+            rows = list(con.execute('SELECT role,content,meta_json FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT ?',
                                     (chat_id, cfg['max_history_messages'])))
         selected, size = [], 0
         for row in rows:
-            size += len(row['content'])
+            content = row['content']
+            if self.anima and row['role'] == 'assistant':
+                references = json.loads(row['meta_json']).get('prompt_references')
+                if references:
+                    content += ANIMA_REFERENCE_CONTEXT_LABEL + '\n\n'.join(references)
+            size += len(content)
             if size > cfg['max_history_characters']:
                 break
-            selected.append({'role': row['role'], 'content': row['content']})
+            selected.append({'role': row['role'], 'content': content})
         selected = list(reversed(selected))
         while selected and selected[0]['role'] != 'user':
             selected.pop(0)
@@ -83,7 +89,9 @@ class ChatRepository:
         with self.connect() as con:
             rows = con.execute(f"""SELECT m.id AS message_id, m.chat_id, c.title, m.content, m.created_at,
                 m.meta_json, json_extract(m.meta_json, '$.favorited_at') AS favorited_at,
-                json_extract(p.meta_json, '$.active_prompt') AS shown_prompt,
+                CASE WHEN json_extract(m.meta_json, '$.shown_prompt_alternative')
+                    THEN json_extract(p.meta_json, '$.prompt_alternative')
+                    ELSE json_extract(p.meta_json, '$.active_prompt') END AS shown_prompt,
                 CASE WHEN p.id IS NOT NULL AND json_extract(p.meta_json, '$.active_prompt') IS NULL
                     THEN p.content END AS legacy_source
                 FROM messages m JOIN chats c ON c.id=m.chat_id
