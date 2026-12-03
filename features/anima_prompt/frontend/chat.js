@@ -72,6 +72,27 @@ export function setupChat(context, field, config) {
     target.append(codeBlock('Positive Prompt', prompt.positive), codeBlock('Negative Prompt', prompt.negative));
   }
 
+  function addDictionary(target, meta) {
+    if (!meta.dictionary_context && !meta.dictionary_checks) return;
+    const details = element('details');
+    details.append(element('summary', '辞書照合・参照候補'));
+    const context = meta.dictionary_context;
+    if (context) {
+      details.append(element('p', `参照 ${context.evidence.length}件 / ${context.tokens} tokens · ${context.version || '辞書未構築'}`));
+      details.append(element('p', context.evidence.map(row => `${row.tag} (${row.source})`).join(', ')));
+      if(context.search)details.append(element('p',`AI検索 ${context.search.inference_requests}回 · 入力 ${context.search.usage.prompt_tokens} / 出力 ${context.search.usage.completion_tokens} tokens`));
+      for(const row of context.evidence)if(row.definition)details.append(element('p',`${row.canonical||row.tag}: ${row.definition} (${row.definition_source})`));
+    }
+    for (const [label, checks] of Object.entries(meta.dictionary_checks || {})) {
+      details.append(element('strong', label));
+      const list = element('ul');
+      for (const item of checks) list.append(element('li', `${item.text} · ${item.status}` +
+        (item.sources ? ' · ' + [...new Set(item.sources.map(source => source.source))].join(', ') : '')));
+      details.append(list);
+    }
+    target.append(details);
+  }
+
   function addAlternative(target, prompt, message, index = 1, multiple = false) {
     if (!prompt) return;
     const group = element('section');
@@ -173,6 +194,7 @@ export function setupChat(context, field, config) {
         header.append(star);
         renderMarkdown(article, message.content, codeBlock);
         addReferences(article, message.meta.prompt_references, message.meta.prompt_patterns, message.meta.prompt_reference_labels);
+        addDictionary(article, message.meta);
         const prompt = message.meta.active_prompt || message.shown_prompt;
         if (prompt) {
           if (message.meta.active_prompt) article.append(element('h3', '推奨案 · 完全版'));
@@ -243,6 +265,7 @@ export function setupChat(context, field, config) {
       if (favorite) {
         row.append(element('p', item.content.slice(0, 100)));
         addReferences(row, item.meta.prompt_references, item.meta.prompt_patterns, item.meta.prompt_reference_labels);
+        addDictionary(row, item.meta);
         const prompt = item.meta.active_prompt || item.shown_prompt;
         if (item.meta.prompt_alternative) row.append(element('h3', '推奨案'));
         if (prompt) addPrompts(row, prompt);
@@ -307,7 +330,7 @@ export function setupChat(context, field, config) {
         pendingId = undefined;
       }
       try {
-        const response = await service.send(chat.id, content, editSource, checkpoint.value);
+        const response = await service.send(chat.id, content, editSource, checkpoint.value, node('dictionary').checked);
         chat = response.chat;
         if (response.meta.active_prompt) selectSource(undefined);
         input.value = '';

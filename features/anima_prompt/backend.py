@@ -6,14 +6,13 @@ from backend.core.config import PROJECT
 from backend.core.routing import Response, Route
 from backend.public.workbench import complete_image, complete_text
 from backend.services import uploads
+from backend.services.prompt_tags import SCORE, LITERAL, normal_tag
 from . import tagger
 
 CONFIG = PROJECT / 'config/features/anima_prompt.json'
 SYSTEM = CONFIG.with_suffix('.system.txt')
 POLICY = uploads.UploadPolicy(8 * 1024 * 1024, 20_000_000)
 KINDS = ('meta', 'count', 'character', 'series', 'artist', 'literal', 'general')
-SCORE = re.compile(r'score_[1-9]', re.I)
-LITERAL = re.compile(r'<(?:lora|lyco|embedding):[^<>\r\n]{1,160}>|\((?:[^()\r\n]|\([^()\r\n]*\)){1,160}:[+-]?\d+(?:\.\d+)?\)|\bembedding:[\w./-]+', re.I)
 TRIGGERS = re.compile(r'^\s*(?:lora\s*)?(?:trigger(?:s| words?)?|トリガー(?:語)?)\s*[:：][ \t]*(.+)$', re.I | re.M)
 QUALITY = {'masterpiece', 'best quality', 'good quality', 'normal quality', 'low quality', 'worst quality'}
 META = {'safe', 'sensitive', 'nsfw', 'explicit', 'highres', 'absurdres', 'newest', 'recent', 'mid', 'early', 'old'}
@@ -98,13 +97,6 @@ def literal_tokens(instruction, negative_candidates):
     for line in TRIGGERS.findall(instruction):
         tokens.extend(item.strip() for item in line.split(',') if item.strip())
     return unique(tokens)
-
-
-def normal_tag(text):
-    score = text.strip().lower()
-    if SCORE.fullmatch(score):
-        return score
-    return ' '.join(text.lower().replace('_', ' ').split())
 
 
 def normalize(result, instruction):
@@ -265,8 +257,9 @@ def generate(body, manager):
 
 def routes(context):
     from .chat import routes as chat_routes
+    from .dictionary import routes as dictionary_routes
     return [
         Route('GET', '/api/anima_prompt', lambda b, p: public_config()),
         Route('POST', '/api/anima_prompt/detect', lambda b, p: tagger.detect(b, POLICY, config()['tagger']), 12_000_000),
         Route('POST', '/api/anima_prompt', lambda b, p: generate(b, context.runtime), 12_000_000),
-    ] + chat_routes(context.chat)
+    ] + chat_routes(context.chat) + dictionary_routes(context)

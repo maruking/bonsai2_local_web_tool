@@ -1,6 +1,7 @@
 <nav class="anima-tabs anima-workspace" aria-label="Anima Promptの操作モード">
   <button type="button" id="anima-creator-tab" aria-controls="anima-creator" aria-pressed="true">Prompt Creator</button>
   <button type="button" id="anima-chat-tab" aria-controls="anima-chat" aria-pressed="false">Prompt Chat</button>
+  <button type="button" id="anima-dictionary-tab" aria-controls="anima-dictionary" aria-pressed="false">Tag Dictionary</button>
 </nav>
 <section class="anima-card" id="anima-creator" aria-labelledby="anima-title">
   <header class="anima-header"><h2 id="anima-title">✧ Anima Prompt Creator</h2><span>WD14 / Bonsai 2.5</span></header>
@@ -105,6 +106,8 @@
           <span id="anima-chat-edit-source-label"></span>
           <button type="button" id="anima-chat-clear-source">編集元の選択を解除</button>
         </div>
+        <label><input id="anima-chat-dictionary" type="checkbox" checked> 辞書連携</label>
+        <small>ONはAI検索（通常2回）＋回答（1回）。OFFは回答のみ。検索文はローカルBonsaiで処理します。</small>
         <label for="anima-chat-input">作りたい画像や相談を文章で入力</label>
         <textarea id="anima-chat-input" rows="3" required placeholder="例：夕暮れの街を背景に、振り向く人物のプロンプトを作って"></textarea>
         <button id="anima-chat-send" type="submit">送信</button>
@@ -118,4 +121,32 @@
       </details>
     </div>
   </div>
+</section>
+<section class="anima-card" id="anima-dictionary" hidden aria-labelledby="anima-dictionary-title">
+  <h2 id="anima-dictionary-title">Tag Dictionary</h2>
+  <p id="anima-dictionary-status" role="status"></p>
+  <form id="anima-dictionary-form" class="anima-dictionary-controls">
+    <label for="anima-dictionary-mode">検索方式<select id="anima-dictionary-mode"><option value="cpu">通常検索（CPU・文字一致）</option><option value="ai">自然言語検索（Bonsai・AI）</option></select></label>
+    <label class="anima-dictionary-query-label" for="anima-dictionary-query">日本語・英語検索<textarea id="anima-dictionary-query" rows="2" maxlength="6000" placeholder="単語・タグ名は通常検索。形や意味を文章で探すときは自然言語検索を選択"></textarea></label>
+    <label>Source<select id="anima-dictionary-source"><option value="">すべて</option><option value="danbooru">Danbooru</option><option value="gelbooru">Gelbooru</option><option value="anima">Anima</option><option value="wd14_eva02">WD14 EVA02</option><option value="wd14_swinv2">WD14 SwinV2</option></select></label>
+    <label>Category<select id="anima-dictionary-category"><option value="">すべて</option><option value="general">General</option><option value="character">Character</option><option value="copyright">Copyright</option><option value="artist">Artist</option><option value="meta">Meta</option><option value="count">Count</option><option value="rating">Rating (WD14)</option></select></label>
+    <button id="anima-dictionary-submit" type="submit">検索</button>
+  </form>
+  <p id="anima-dictionary-mode-note">通常検索は辞書の文字・別名照合です。Bonsaiを起動しません。文章の意味検索は自然言語検索を選択してください。</p>
+  <details id="anima-dictionary-plan" hidden><summary>AI検索の解釈・未照合語</summary><div id="anima-dictionary-plan-body"></div></details>
+  <div class="anima-dictionary-controls">
+    <label>Copy形式<select id="anima-dictionary-format"><option value="anima">Anima形式</option><option value="booru">Booru形式</option></select></label>
+    <button type="button" id="anima-dictionary-copy">選択タグを一括Copy</button>
+    <button type="button" id="anima-dictionary-creator">Creatorへ追加</button>
+    <button type="button" id="anima-dictionary-chat">Chatへ追加</button>
+    <button type="button" id="anima-dictionary-clear">選択をクリア</button>
+  </div>
+  <p id="anima-dictionary-notice" role="status"></p>
+  <div id="anima-dictionary-selected" aria-label="選択中タグ"></div>
+  <p id="anima-dictionary-count"></p>
+  <div id="anima-dictionary-results"></div>
+  <button type="button" id="anima-dictionary-more" hidden>続きを表示</button>
+  <details><summary>出典・利用条件</summary><div id="anima-dictionary-sources"></div>
+    <p>日本語訳には機械翻訳・コミュニティ訳を含みます。辞書への収録はAnimaの生成効果の保証ではありません。更新は scripts/update_tag_dictionary.py --fetch --build の手動実行です。</p>
+  </details>
 </section>

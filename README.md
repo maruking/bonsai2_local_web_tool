@@ -242,6 +242,17 @@ Visionは同じPrism CUDA runtimeに `--mmproj <上記Q8ファイル> --image-ma
 [公式前処理実装](https://huggingface.co/spaces/SmilingWolf/wd-tagger/blob/main/app.py)。
 WD14は白背景合成・正方形pad・448px bicubic・BGR float32 NHWCを再現しています。
 
+## Anima Tag Dictionary
+
+Anima Promptの「Tag Dictionary」で日本語・英語を検索し、Source/Categoryで絞り込めます。
+選択したタグはAnima/Booru形式でCopy、またはCreator/Chatの入力へ追記できます（送信は手動）。
+Chatの「辞書連携」は初期ON、OFFで従来動作に戻ります。照合は注釈のみで、未登録表現も保持します。
+辞書の初回取得・手動更新は専用venvで `python scripts/update_tag_dictionary.py --fetch --build`。
+取得だけ・再構築だけも各フラグで実行できます。起動時の取得・自動更新はありません。
+Storageのproject_data内 `data/tag_dictionary` にCSV・専用SQLite・Revision/Hash付きmanifestを保存し、検証成功時だけ切り替えます。旧正常版は保持します。
+出典：[DeepGHS site_tags](https://huggingface.co/datasets/deepghs/site_tags)（CC-BY-4.0）、[PYU224 tagdb-updater](https://github.com/PYU224/tagdb-updater)・[boorutan 日本語訳](https://github.com/boorutan/booru-japanese-tag)（MIT）、[Anima仕様](https://huggingface.co/circlestone-labs/Anima)、ローカルSmilingWolf WD14 v3の認識語彙（Apache-2.0）。
+日本語訳やサイトのスナップショットには誤り・欠落を含み、辞書収録はAnimaでの生成効果を保証しません。
+
 ## 既存環境
 
 ComfyUI/venv/custom_nodes、CUDA system installation、NVIDIA Driver、Godot、VS Code、既存Python、PATHは変更していません。

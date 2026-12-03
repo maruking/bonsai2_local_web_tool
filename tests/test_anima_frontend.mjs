@@ -19,6 +19,43 @@ class Element {
 }
 const descendants = node => [node,...node.children.filter(item=>typeof item!=='string').flatMap(descendants)];
 
+test('dictionary selection, source identity, format, Copy and explicit insertion',async()=>{
+  const previous={document:globalThis.document,navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator')};
+  let copied,inserted;
+  globalThis.document={createElement:tag=>new Element(tag)};
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{writeText:async text=>{copied=text;}}}});
+  try {
+    const sourceUrl=new URL('../features/anima_prompt/frontend/dictionary.js',import.meta.url);
+    const source=(await readFile(sourceUrl,'utf8')).replace("'/frontend/shared/clipboard.js'",JSON.stringify(new URL('../frontend/shared/clipboard.js',import.meta.url).href));
+    const {setupDictionary,appendTags}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+    const fields=new Map();const field=name=>{if(!fields.has(name))fields.set(name,new Element('div'));return fields.get(name);};
+    field('dictionary-format').value='anima';field('dictionary-query').value='広角';
+    const rows=['danbooru','gelbooru'].map((source,i)=>({id:i+1,source,name:'wide_angle',anima_name:'wide angle',category:'general',japanese:['広角'],aliases:[],post_count:100}));
+    const calls=[];
+    const api=async (path,body)=>{calls.push({path,body});return path.endsWith('/status')?{available:true,counts:{danbooru:1},sources:[],updated_at:'test'}:{items:rows,total:2,available:true,elapsed_ms:1};};
+    const controller=setupDictionary({api},field,(target,text)=>{inserted={target,text};});
+    await controller.activate();
+    await field('dictionary-form').onsubmit({preventDefault(){}});
+    // Search handler intentionally starts asynchronously, as in the browser.
+    await new Promise(resolve=>setTimeout(resolve,0));
+    for(const row of field('dictionary-results').children){const check=descendants(row).find(n=>n.tagName==='input');check.checked=true;check.onchange();}
+    assert.equal(field('dictionary-selected').children.length,2);
+    await field('dictionary-copy').onclick();assert.equal(copied,'wide angle');
+    field('dictionary-format').value='booru';field('dictionary-format').onchange();
+    await field('dictionary-copy').onclick();assert.equal(copied,'wide_angle');
+    assert.equal(inserted,undefined);field('dictionary-chat').onclick();assert.deepEqual(inserted,{target:'chat',text:'wide_angle'});
+    assert.equal(appendTags('既存の相談','wide angle'),'既存の相談\nwide angle');
+    field('dictionary-clear').onclick();assert.equal(field('dictionary-selected').children.length,0);
+    const before=calls.length;
+    field('dictionary-mode').value='ai';field('dictionary-mode').onchange();
+    assert.equal(calls.length,before);
+    field('dictionary-query').value='翼を前へ折り畳んだ形を探して\n比較もしたい';
+    field('dictionary-form').onsubmit({preventDefault(){}});await new Promise(resolve=>setTimeout(resolve,0));
+    assert.equal(calls.at(-1).path,'/api/anima_prompt/dictionary/search');
+    assert.equal(calls.at(-1).body.query,'翼を前へ折り畳んだ形を探して\n比較もしたい');
+  } finally {globalThis.document=previous.document;if(previous.navigator)Object.defineProperty(globalThis,'navigator',previous.navigator);else delete globalThis.navigator;}
+});
+
 test('consultation tables, individual Copy, full alternatives and selected source remain independent',async()=>{
   const previous={document:globalThis.document,Option:globalThis.Option,navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator')};
   let copied;

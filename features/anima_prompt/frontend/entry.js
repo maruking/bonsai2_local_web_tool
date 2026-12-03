@@ -2,6 +2,7 @@ import {copy} from '/frontend/shared/clipboard.js';
 import {defineFeature} from '/frontend/shell/lifecycle.js';
 import {createService} from './service.js';
 import {setupChat} from './chat.js';
+import {setupDictionary, appendTags} from './dictionary.js';
 
 export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context => {
   const {root, scope, api} = context;
@@ -9,17 +10,27 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
   const service = createService(api);
   const config = await service.settings();
   const chat = setupChat(context, field, config);
+  const dictionary = setupDictionary(context, field, (target, tags) => {
+    const input = target === 'creator' ? instruction : field('chat-input');
+    if (target === 'creator') {switchMode('text');}
+    input.value = appendTags(input.value, tags);
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+    if (target === 'creator') instructions[mode] = input.value;
+    switchWorkspace(target);input.focus();
+  });
   let workspace = 'creator';
   function switchWorkspace(next) {
     workspace = next;
-    for (const name of ['creator', 'chat']) {
+    for (const name of ['creator', 'chat', 'dictionary']) {
       field(name).hidden = workspace !== name;
       field(name + '-tab').setAttribute('aria-pressed', String(workspace === name));
     }
     if (workspace === 'chat') chat.activate();
+    if (workspace === 'dictionary') dictionary.activate();
   }
   field('creator-tab').onclick = () => switchWorkspace('creator');
   field('chat-tab').onclick = () => switchWorkspace('chat');
+  field('dictionary-tab').onclick = () => switchWorkspace('dictionary');
   const checkpoint = field('checkpoint'), format = field('format');
   const instruction = field('instruction'), preview = field('preview');
   const output = {positive: field('positive'), negative: field('negative')};

@@ -60,7 +60,8 @@ class AnimaChatTests(TestCase):
         with patch('backend.services.chat.urllib.request.urlopen', side_effect=endpoint), \
                 patch('backend.services.chat.metrics', return_value={}):
             response = self.chat.generate({'chat_id': self.id, 'content': text, 'source_message_id': source,
-                                           'checkpoint': checkpoint, 'source_alternative': source_alternative})
+                                           'checkpoint': checkpoint, 'source_alternative': source_alternative,
+                                           'dictionary_enabled': False})
         return response['chat'], captured
 
     def test_full_reply_blocks_are_saved_once_only_on_explicit_creation(self):

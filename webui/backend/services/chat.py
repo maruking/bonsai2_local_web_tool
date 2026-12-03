@@ -72,6 +72,17 @@ class ChatService:
                     {'Content-Type': 'application/json'})
                 with urllib.request.urlopen(request, timeout=20) as response:
                     return len(json.load(response)['tokens'])
+            evidence_meta = {}
+            if contract and hasattr(contract, 'dictionary_context'):
+                from backend.services.tag_search import semantic_search
+                evidence, evidence_meta = contract.dictionary_context(payload, token_count,
+                    search=lambda query: semantic_search(query,cfg,self.runtime.touch))
+                # Reserve existing instructions/current request before adding optional evidence.
+                while evidence and token_count(prefix + evidence + current) + max_tokens + 256 > 8192:
+                    evidence = []
+                    evidence_meta.update(evidence=[], tokens=0, omitted='request budget')
+                current = evidence + current
+                messages = prefix + history + current
             while token_count(messages) + max_tokens + 256 > 8192 and history:
                 history.pop(0)
                 while history and history[0]['role'] != 'user':
@@ -134,6 +145,8 @@ class ChatService:
                     retry_meta['latency_seconds'] += meta['latency_seconds']
                     meta = {**retry_meta, 'prompt_language_retry': True}
                 meta.update(prompt_meta)
+                if evidence_meta:
+                    meta['dictionary_context'] = evidence_meta
                 self.repository.save_turn(chat_id, content.strip(), answer, meta)
             else:
                 self.repository.save_message(chat_id, 'user', content.strip())
