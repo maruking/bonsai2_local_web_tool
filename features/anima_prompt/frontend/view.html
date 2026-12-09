@@ -8,7 +8,19 @@
   <div class="anima-tabs" role="group" aria-label="入力形式">
     <button type="button" id="anima-text-mode" aria-pressed="true">文章から作成</button>
     <button type="button" id="anima-image-mode" aria-pressed="false">画像から作成</button>
+    <button type="button" id="anima-format-mode" aria-pressed="false">Prompt整形</button>
   </div>
+  <form id="anima-formatter-form" hidden>
+    <label for="anima-formatter-input">整形対象Prompt</label>
+    <textarea id="anima-formatter-input" rows="10" maxlength="24000" required spellcheck="false"></textarea>
+    <button id="anima-formatter-submit" type="submit">Promptを整形</button>
+    <p id="anima-formatter-status" class="anima-note" role="status"></p>
+    <div class="anima-output-header">
+      <label for="anima-formatter-output">整形済みPrompt</label>
+      <button type="button" id="anima-formatter-copy" disabled>Copy</button>
+    </div>
+    <textarea id="anima-formatter-output" rows="14" readonly spellcheck="false"></textarea>
+  </form>
   <form id="anima-form">
     <fieldset id="anima-inputs">
       <div id="anima-image-panel" hidden>
@@ -94,6 +106,7 @@
       <label for="anima-chat-search">検索</label>
       <input type="search" maxlength="300" id="anima-chat-search" placeholder="会話・タグ・Prompt">
       <ul id="anima-chat-list"></ul>
+      <p id="anima-chat-history-status" class="anima-note" role="status"></p>
       <button type="button" id="anima-chat-more" hidden>さらに表示</button>
     </aside>
     <div class="anima-chat-main">

@@ -9,6 +9,16 @@ import {loadFeature} from './feature-loader.js';
 import {diagnostics} from './lifecycle.js';
 
 const host=document.getElementById('feature-root'),nav=document.getElementById('navigation');
+const sidebar = document.getElementById('workbench-sidebar');
+const sidebarToggle = document.getElementById('sidebar-toggle');
+sidebarToggle.addEventListener('click', () => {
+  const expanded = sidebar.hidden;
+  sidebar.hidden = !expanded;
+  sidebarToggle.setAttribute('aria-expanded', String(expanded));
+  const label = expanded ? 'メニューを閉じる' : 'メニューを開く';
+  sidebarToggle.setAttribute('aria-label', label);
+  sidebarToggle.title = label;
+});
 const notices=notifications(document.getElementById('notifications')),drafts=new DraftStore();
 const runtime=createRuntime(message=>notices.show('状態取得: '+message,true));
 let jobIndicator;

@@ -58,13 +58,14 @@
 #anima-chat-list li > button { text-align: left; max-width: 100%; }
 #anima-chat-list li > small { display: block; margin-top: 4px; }
 #anima-chat-list li > p { margin: 4px 0; }
-#anima-chat-list li[data-history-id] { position: relative; padding: 8px; border-radius: 10px; }
-#anima-chat-list li[data-selected="true"] { background: #284936; color: #fff; padding-right: 48px; }
+#anima-chat-list li[data-history-id] { position: relative; padding: 8px 48px 8px 8px; border-radius: 10px; }
+#anima-chat-list li[data-selected="true"] { background: #284936; color: #fff; }
 #anima-chat-list li[data-selected="true"] > button:first-child { background: transparent; color: inherit; }
 #anima-chat-list li[data-selected="true"] > small { color: #e1ece3; }
-#anima-chat-list .anima-chat-delete { display: none; position: absolute; top: 8px; right: 8px; padding: 0; width: 34px; height: 34px; text-align: center; font-size: 1.15rem; }
-#anima-chat-list li[data-selected="true"] > .anima-chat-delete { display: block; opacity: 0; pointer-events: none; }
-#anima-chat-list li[data-selected="true"]:is(:hover, :has(:focus-visible)) > .anima-chat-delete { opacity: 1; pointer-events: auto; }
+#anima-chat-list .anima-chat-delete { position: absolute; top: 8px; right: 8px; padding: 0; width: 34px; height: 34px; text-align: center; font-size: 1.15rem; opacity: 0; pointer-events: none; }
+#anima-chat-list li[data-history-id]:is(:hover, :has(:focus-visible)) > .anima-chat-delete { opacity: 1; pointer-events: auto; }
+#anima-chat-history-status:empty { display: none; }
+#anima-chat-history-status[data-error="true"] { color: #9b2626; }
 @media (hover: none) {
   #anima-chat-list li[data-selected="true"] > .anima-chat-delete { opacity: 1; pointer-events: auto; }
 }

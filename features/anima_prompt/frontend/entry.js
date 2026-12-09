@@ -137,6 +137,15 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
   }
 
   function switchMode(next) {
+    const formatting = next === 'format';
+    field('formatter-form').hidden = !formatting;
+    field('form').hidden = formatting;
+    field('format-mode').setAttribute('aria-pressed', String(formatting));
+    if (formatting) {
+      field('result').hidden = true;
+      for (const name of ['text-mode', 'image-mode']) field(name).setAttribute('aria-pressed', 'false');
+      return;
+    }
     if (next !== mode) {
       instructions[mode] = instruction.value;
       mode = next;
@@ -190,7 +199,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
   function render() {
     const profile = config.profiles[checkpoint.value];
     field('profile-note').textContent = profile.note || (checkpoint.value === config.default_checkpoint ? config.checkpoint_evidence : '');
-    if (!result) return;
+    if (!result || !field('formatter-form').hidden) return;
     if (displayed) drafts[displayed] = {positive: output.positive.value, negative: output.negative.value};
     const outputs = result.variants[checkpoint.value];
     const resultFormat = outputs[format.value] ? format.value : 'tags';
@@ -214,6 +223,32 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
 
   field('text-mode').onclick = () => switchMode('text');
   field('image-mode').onclick = () => switchMode('image');
+  field('format-mode').onclick = () => switchMode('format');
+  const formatterInput = field('formatter-input'), formatterOutput = field('formatter-output');
+  const formatterCopy = field('formatter-copy'), formatterStatus = field('formatter-status');
+  field('formatter-form').onsubmit = event => {
+    event.preventDefault();
+    if (scope.busy) return;
+    return context.operation(async () => {
+      const submit = field('formatter-submit');
+      submit.disabled = true;
+      formatterStatus.textContent = '';
+      try {
+        const source = formatterInput.value;
+        const {prompt} = await service.format(source);
+        formatterOutput.value = prompt;
+        formatterCopy.disabled = false;
+        formatterStatus.textContent = prompt === source ? '入力の配置を保持しました。' : 'Promptを整形しました。';
+      } catch (error) { formatterStatus.textContent = error.message; }
+      finally { submit.disabled = false; }
+    });
+  };
+  formatterCopy.onclick = async () => {
+    try {
+      await copy(formatterOutput.value);
+      formatterStatus.textContent = '整形済みPromptをコピーしました。';
+    } catch (error) { formatterStatus.textContent = error.message; }
+  };
   field('file').onchange = event => {
     selectImage(event.target.files[0]);
     event.target.value = '';
@@ -250,7 +285,7 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
     showDetection();
   }
 
-  const operationControls = ['inputs', 'generate', 'text-mode', 'image-mode'].map(field);
+  const operationControls = ['inputs', 'generate', 'text-mode', 'image-mode', 'format-mode'].map(field);
   function runOperation(action) {
     return context.operation(async () => {
       operationControls.forEach(control => { control.disabled = true; });
@@ -319,7 +354,8 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
       instructions[mode] = instruction.value;
       if (displayed) drafts[displayed] = {positive: output.positive.value, negative: output.negative.value};
       return {mode, instructions, selectedFile, result, drafts, detection, accepted: [...accepted], preferredFormat,
-        workspace, llmModel: llm.value, chatModel: chat.currentModel(), chatId: chat.currentId()};
+        workspace, llmModel: llm.value, chatModel: chat.currentModel(), chatId: chat.currentId(),
+        formatter: {open: !field('formatter-form').hidden, input: formatterInput.value, output: formatterOutput.value}};
     },
     async restore(saved) {
       if (config.llm.models.some(row => row.available && row.id === saved.llmModel)) llm.value = saved.llmModel;
@@ -333,6 +369,12 @@ export const {mount, unmount, canLeave, saveDraft} = defineFeature(async context
       preferredFormat = saved.preferredFormat ?? 'hybrid';
       chat.restore(saved.chatId, saved.chatModel);
       switchWorkspace(saved.workspace ?? 'creator');
+      if (saved.formatter) {
+        formatterInput.value = saved.formatter.input;
+        formatterOutput.value = saved.formatter.output;
+        formatterCopy.disabled = !formatterOutput.value;
+        if (saved.formatter.open) switchMode('format');
+      }
     },
     afterRestore() {
       syncEngine();

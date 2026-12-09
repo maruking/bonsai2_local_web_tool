@@ -26,7 +26,7 @@ class AnimaWD14Tests(TestCase):
         text.assert_not_called()
         self.model_resolver.assert_not_called()
         self.assertEqual(set(result['variants']['base']), {'tags'})
-        self.assertEqual('masterpiece, best quality, score_7, cirno, blue hair',
+        self.assertEqual('masterpiece,\nbest quality,\nscore_7,\n\ncirno,\n\nblue hair',
                          result['variants']['base']['tags']['positive'])
         self.assertNotIn('touhou', result['variants']['base']['tags']['positive'])
 
@@ -59,13 +59,14 @@ class AnimaWD14Tests(TestCase):
                 self.assertEqual((text if mode == 'text' else vision).call_args.kwargs['max_tokens'], 1700)
                 for checkpoint, formats in output['variants'].items():
                     prefix = ['masterpiece', 'best quality', 'score_7'] if checkpoint == 'base' else []
-                    tag_line = ', '.join(prefix + ([rating] if rating else []) + ['castle'])
+                    front = prefix + ([rating] if rating else [])
+                    tag_line = ',\n'.join(front) + ',\n\ncastle' if front else 'castle'
                     self.assertEqual(formats['tags']['positive'], tag_line)
                     self.assertEqual(formats['hybrid']['positive'], tag_line + '\n\n' + natural)
                     natural_prefix = prefix + ([rating] if rating else [])
                     self.assertEqual(formats['natural']['positive'],
                                      ', '.join(natural_prefix) + '. ' + natural if natural_prefix else natural)
-                    self.assertFalse(ratings.intersection(formats['tags']['negative'].split(', ')))
+                    self.assertFalse(ratings.intersection(tag.rstrip(',') for tag in formats['tags']['negative'].splitlines()))
 
     def test_hybrid_protects_adopted_tags_and_does_not_append_source_background(self):
         result = dict(tags=[dict(text='castle', kind='general'), dict(text='renamed', kind='character'),

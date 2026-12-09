@@ -238,20 +238,20 @@ export function setupChat(context, field, config) {
     messages.inert = busy;
   }
 
-  async function run(label, action) {
+  async function run(label, action, feedback = status, reportError = showError) {
     if (busy) return;
     busy = true;
     syncBusy();
     showError(null);
-    status.textContent = label;
+    feedback.textContent = label;
     try {
       return await context.operation(action);
     } catch (err) {
-      showError(err);
+      reportError(err);
     } finally {
       busy = false;
       syncBusy();
-      if (status.textContent === label) status.textContent = '';
+      if (feedback.textContent === label) feedback.textContent = '';
     }
   }
 
@@ -273,15 +273,26 @@ export function setupChat(context, field, config) {
     syncHistorySelection();
   }
 
-  async function deleteHistory(item) {
-    if (busy || chat?.id !== item.id) return;
+  async function deleteHistory(item, row) {
+    if (busy) return;
     if (!window.confirm(`「${item.title}」の会話を削除しますか？\n会話内のお気に入りも削除され、元に戻せません。`)) return;
+    const feedback = node('history-status');
+    feedback.dataset.error = 'false';
     const deleted = await run('会話を削除中…', async () => {
       await service.deleteChat(item.id);
-      clearConversation();
-      await refreshList();
-      status.textContent = '会話を削除しました。';
+      if (chat?.id === item.id) clearConversation();
+      row.hidden = true;
+      feedback.textContent = '会話を削除しました。';
+      try {
+        await refreshList();
+      } catch (error) {
+        feedback.dataset.error = 'true';
+        feedback.textContent = '会話を削除しましたが、履歴一覧を更新できませんでした。' + error.message;
+      }
       return true;
+    }, feedback, error => {
+      feedback.dataset.error = 'true';
+      feedback.textContent = '履歴の削除を完了できませんでした。' + error.message;
     });
     if (deleted) node('new').focus();
   }
@@ -315,7 +326,7 @@ export function setupChat(context, field, config) {
         remove.className = 'anima-chat-delete';
         remove.title = '会話を削除';
         remove.setAttribute('aria-label', `${item.title}の会話を削除`);
-        remove.onclick = () => deleteHistory(item);
+        remove.onclick = () => deleteHistory(item, row);
         row.append(remove);
       }
       list.append(row);

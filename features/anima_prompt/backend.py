@@ -8,6 +8,7 @@ from backend.public.workbench import complete_image, complete_text
 from backend.services import uploads
 from backend.services.prompt_tags import SCORE, LITERAL, normal_tag
 from . import tagger
+from .formatter import Formatter
 
 CONFIG = PROJECT / 'config/features/anima_prompt.json'
 SYSTEM = CONFIG.with_suffix('.system.txt')
@@ -141,19 +142,25 @@ def normalize(result, instruction):
 
 
 def variants(result, profiles):
+    formatter = Formatter()
+    kinds = {tag['text']: tag['kind'] for tag in result['tags']}
     output = {}
     for ident, profile in profiles.items():
         tags = [tag for tag in result['tags'] if allowed_tag(ident, tag['text'])]
         requested = {tag['text'] for tag in tags}
         defaults = positive_defaults(profile, requested)
-        tag_text = ', '.join(unique(defaults + [tag['text'] for tag in tags]))
+        positive = unique(defaults + [tag['text'] for tag in tags])
+        tag_text = formatter.layout(positive, kinds=kinds)
+        if tag_text is None:
+            tag_text = ', '.join(positive)
         natural_prefix = unique(defaults + [tag['text'] for tag in tags
                                 if tag['kind'] in ('artist', 'literal') or tag['text'] in QUALITY
                                 or SCORE.fullmatch(tag['text']) or tag['text'] in {'safe', 'sensitive', 'nsfw', 'explicit'}])
         natural = result['natural_language']
         natural_text = ', '.join(natural_prefix) + '. ' + natural if natural_prefix else natural
-        negative = ', '.join(negative_tags(ident, profile['negative'] + result['negative_candidates'],
-                                           requested.union(defaults))) if profile['use_negative'] else ''
+        negatives = negative_tags(ident, profile['negative'] + result['negative_candidates'],
+                                  requested.union(defaults)) if profile['use_negative'] else []
+        negative = formatter.layout(negatives, reorder=False)
         output[ident] = {
             'tags': dict(positive=tag_text, negative=negative),
             'natural': dict(positive=natural_text, negative=negative),
@@ -262,11 +269,19 @@ def generate(body, manager):
                 inference_seconds=completed['inference_seconds'], total_seconds=completed['total_seconds'])
 
 
+def format_existing(body):
+    prompt = body.get('prompt')
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 24000:
+        raise ValueError('整形するPromptを1〜24000文字で入力してください。')
+    return {'prompt': Formatter().format(prompt)}
+
+
 def routes(context):
     from .chat import routes as chat_routes
     from .dictionary import routes as dictionary_routes
     return [
         Route('GET', '/api/anima_prompt', lambda b, p: public_config()),
         Route('POST', '/api/anima_prompt/detect', lambda b, p: tagger.detect(b, POLICY, config()['tagger']), 12_000_000),
+        Route('POST', '/api/anima_prompt/format', lambda b, p: format_existing(b), 300_000),
         Route('POST', '/api/anima_prompt', lambda b, p: generate(b, context.runtime), 12_000_000),
     ] + chat_routes(context.chat) + dictionary_routes(context)

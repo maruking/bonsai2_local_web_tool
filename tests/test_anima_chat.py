@@ -192,7 +192,10 @@ class AnimaChatTests(TestCase):
                 chat, _ = self.send('新しい画像', '説明', model, checkpoint=checkpoint)
                 self.assertEqual(chat['checkpoint'], checkpoint)
                 prompt = chat['active_prompt']
-                self.assertEqual({k: prompt[k] for k in ('positive', 'negative')}, expected[checkpoint]['hybrid'])
+                creator = expected[checkpoint]['hybrid']
+                tags, caption = creator['positive'].rsplit('\n\n', 1)
+                self.assertEqual(prompt['positive'], ', '.join(line.rstrip(',') for line in tags.splitlines() if line) + '\n\n' + caption)
+                self.assertEqual(prompt['negative'], creator['negative'].replace(',\n', ', '))
         chat, _ = self.send('品質とNegativeを指定', '説明', dict(model, positive='good quality, score_8, 1girl, GOOD QUALITY',
                                                              negative='text only', negative_mode='exact'), checkpoint='base')
         self.assertEqual(chat['active_prompt']['positive'].splitlines()[0], 'good quality, score_8, 1girl')
